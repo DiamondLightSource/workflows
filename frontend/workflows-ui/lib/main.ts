@@ -6,3 +6,4 @@ export {
   default as TemplateSearch,
   type TemplateSearchProps,
 } from "./components/common/TemplateSearch";
+export { default as ContractedTypography } from "./components/common/ContractedTypography";
