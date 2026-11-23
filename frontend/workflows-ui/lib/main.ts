@@ -6,6 +6,7 @@ export {
   default as TemplateSearch,
   type TemplateSearchProps,
 } from "./components/common/TemplateSearch";
+export { default as TemplateList } from "./components/templates/TemplateList";
 export { default as TemplateOverviewButton } from "./components/templates/TemplateOverviewButton";
 export { default as TemplateOverviewCard } from "./components/templates/TemplateOverviewCard";
 export { default as ContractedTypography } from "./components/common/ContractedTypography";
