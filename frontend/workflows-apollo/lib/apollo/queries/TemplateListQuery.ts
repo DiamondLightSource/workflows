@@ -1,8 +1,8 @@
 import { gql, TypedDocumentNode } from "@apollo/client";
-import { GetTemplatesQuery } from "../../types/__generated__/graphql";
+import { TemplateListQuery } from "../../types/__generated__/graphql";
 
-export const templatesOverviewQuery: TypedDocumentNode<GetTemplatesQuery> = gql`
-  query getTemplates {
+export const templateListQuery: TypedDocumentNode<TemplateListQuery> = gql`
+  query templateList {
     workflowTemplates {
       nodes {
         name

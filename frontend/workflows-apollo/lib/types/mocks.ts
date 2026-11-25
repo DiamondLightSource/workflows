@@ -66,11 +66,11 @@ export const submitWorkflowTemplateMock = {
     },
   },
 };
-import { templatesOverviewQuery } from "../components/templates/ApolloTemplateList"
+import { templateListQuery } from "../apollo/queries/TemplateListQuery";
 
 export const getTemplatesMock = {
   request: {
-    query: templatesOverviewQuery,
+    query: templateListQuery,
     variables: () => true,
   },
   result: {

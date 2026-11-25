@@ -1,6 +1,6 @@
 import { Box, Typography, useTheme } from "@mui/material";
 import { useState } from "react";
-import { ApolloTemplateList } from "workflows-apollo";
+import { TemplateList } from "workflows-apollo";
 
 export default function TemplateRoute() {
   const theme = useTheme();
@@ -10,20 +10,18 @@ export default function TemplateRoute() {
   >(null);
 
   return (
-    // Looking for a colour inbetween background and default??
-    // Is default fine??
     <Box sx={{ display: "flex", minHeight: 0 }}>
       <Box
         sx={{
           display: "flex",
           flexDirection: "column",
-          width: "300px",
+          width: "320px",
           minHeight: 0,
           bgcolor: theme.vars?.palette.background.paper,
         }}
       >
         <p>Filter placeholder</p>
-        <ApolloTemplateList
+        <TemplateList
           selectedName={selectedTemplateName}
           setSelectedName={setSelectedTemplateName}
         />
