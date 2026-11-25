@@ -1,5 +1,5 @@
-import ApolloTemplateList from "./ApolloTemplateList";
-import { templatesOverviewQuery } from "../../apollo/queries/ApolloTemplateListQuery";
+import ApolloTemplateList from "./TemplateList";
+import { templateListQuery } from "../../apollo/queries/TemplateListQuery";
 import { render, screen } from "@testing-library/react";
 import { MockedProvider } from "@apollo/client/testing/react";
 import {
@@ -28,7 +28,7 @@ const templatesData = [
 const sucessfulQueryMock = [
   {
     request: {
-      query: templatesOverviewQuery,
+      query: templateListQuery,
       variables: {},
     },
     result: {
@@ -109,7 +109,7 @@ class ErrorBoundaryTest extends Component<
 const undefinedDataMock = [
   {
     request: {
-      query: templatesOverviewQuery,
+      query: templateListQuery,
       variables: {},
     },
     result: {
@@ -135,7 +135,7 @@ it("Errors on undefined data when not loading", async () => {
 const errorMock = [
   {
     request: {
-      query: templatesOverviewQuery,
+      query: templateListQuery,
       variables: {},
     },
     result: {

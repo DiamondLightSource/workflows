@@ -2,7 +2,7 @@ import { TemplateList } from "workflows-ui";
 import { useQuery } from "@apollo/client/react";
 import { Progress } from "@diamondlightsource/sci-react-ui";
 import { Box, useTheme } from "@mui/material";
-import { templatesOverviewQuery } from "../../queries/ApolloTemplateListQuery";
+import { templateListQuery } from "../../apollo/queries/TemplateListQuery";
 
 interface TemplateListProps {
   selectedName: string | null;
@@ -11,7 +11,7 @@ interface TemplateListProps {
 
 export default function ApolloTemplateList(props: TemplateListProps) {
   const theme = useTheme();
-  const { loading, error, data } = useQuery(templatesOverviewQuery);
+  const { loading, error, data } = useQuery(templateListQuery);
   // eslint-disable-next-line @typescript-eslint/only-throw-error
   if (error) throw error;
   if (loading) {
