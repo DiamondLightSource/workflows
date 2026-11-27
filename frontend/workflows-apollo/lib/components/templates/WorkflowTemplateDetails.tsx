@@ -4,6 +4,7 @@ import { WorkflowTemplateDetails as WorkflowTemplateDetailsBase } from "workflow
 import { Typography } from "@mui/material";
 import { workflowTemplateQuery } from "../../apollo/queries/workflowTemplate";
 import { submitWorkflowTemplateMutation } from "../../apollo/mutations/submitWorkflowTemplate";
+import { WorkflowSubmissionDetails } from "workflows-ui";
 
 interface WorkflowTemplateDetailsApolloProps {
   templateName: string;
@@ -17,10 +18,25 @@ export function WorkflowTemplateDetails({
   });
   const [submitWorkflowTemplate] = useMutation(submitWorkflowTemplateMutation);
 
-  async function onSubmit(name: string, session: Visit, parameters: object) {
-    await submitWorkflowTemplate({
+  async function onSubmit(
+    name: string,
+    session: Visit,
+    parameters: object,
+  ): Promise<WorkflowSubmissionDetails> {
+    const { data, error } = await submitWorkflowTemplate({
       variables: { name, visit: session, parameters },
     });
+    if (error) {
+      // eslint-disable-next-line @typescript-eslint/only-throw-error
+      throw error;
+    }
+    if (!data) {
+      throw new Error("Could not find submitted workflow");
+    }
+    return {
+      workflowName: data.submitWorkflowTemplate.name,
+      workflowId: data.submitWorkflowTemplate.id,
+    };
   }
 
   return loading ? (

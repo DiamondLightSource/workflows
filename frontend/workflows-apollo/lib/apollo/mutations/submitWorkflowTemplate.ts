@@ -18,6 +18,7 @@ export const submitWorkflowTemplateMutation: TypedDocumentNode<
       visit: $visit
       parameters: $parameters
     ) {
+      name
       id
     }
   }
