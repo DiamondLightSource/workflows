@@ -12,6 +12,7 @@ import { Visit as Session } from "@diamondlightsource/sci-react-ui";
 import RepositoryLink from "../common/RepositoryLink";
 import { TemplateSource } from "../../types";
 import { kebabToTitle } from "../../utils";
+import { WorkflowSubmissionDetails } from "./WorkflowSubmissionForm";
 
 export type WorkflowTemplateData = {
   name: string;
@@ -31,7 +32,7 @@ export interface WorkflowTemplateDetailsProps {
     name: string,
     session: Session,
     parameters: object,
-  ) => Promise<void>;
+  ) => Promise<WorkflowSubmissionDetails>;
   showRepoLink?: boolean;
 }
 
