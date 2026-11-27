@@ -1,14 +1,14 @@
 import { gql, TypedDocumentNode } from "@apollo/client";
 import {
-  SubmitWorfklowTemplateMutation as SubmitWorkflowTemplateMutationType,
-  SubmitWorfklowTemplateMutationVariables,
+  SubmitWorkflowTemplateMutation as SubmitWorkflowTemplateMutationType,
+  SubmitWorkflowTemplateMutationVariables,
 } from "../../types/__generated__/graphql";
 
 export const submitWorkflowTemplateMutation: TypedDocumentNode<
   SubmitWorkflowTemplateMutationType,
-  SubmitWorfklowTemplateMutationVariables
+  SubmitWorkflowTemplateMutationVariables
 > = gql`
-  mutation submitWorfklowTemplate(
+  mutation submitWorkflowTemplate(
     $name: String!
     $visit: VisitInput!
     $parameters: JSON!
