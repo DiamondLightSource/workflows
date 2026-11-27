@@ -29,7 +29,10 @@ export default function TriggersListContent({
   onLimitChange,
   updatePageInfo,
 }: TriggersListContentProps) {
-  const queryData = usePreloadedQuery(TriggersListViewQuery, queryRef);
+  const queryData = usePreloadedQuery<TriggersListViewQueryType>(
+    TriggersListViewQuery,
+    queryRef,
+  );
   const { nodes, pageInfo } = queryData.triggers;
 
   useEffect(() => {
