@@ -61,6 +61,7 @@ export const submitWorkflowTemplateMock = {
   result: {
     data: {
       submitWorkflowTemplate: {
+        name: "mock-template-1a2b3",
         id: "ks10000-1:mock-template-1a2b3:12345-abcde-67890",
       },
     },
