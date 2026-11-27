@@ -140,6 +140,11 @@ export const WithSubmissionForm: Story = {
         path: "examples/conventional-templates",
       },
     },
-    onSubmit: async () => {},
+    onSubmit: () => {
+      return Promise.resolve({
+        workflowName: "newWorkflow",
+        workflowId: "workflowId-2432",
+      });
+    },
   },
 };
