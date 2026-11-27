@@ -423,8 +423,8 @@ importers:
         specifier: ^18.3.1
         version: 18.3.1(react@18.3.1)
       react-relay:
-        specifier: ^20.1.1
-        version: 20.1.1(react@18.3.1)
+        specifier: ^21.0.1
+        version: 21.0.1(react@18.3.1)
       relay-test-utils:
         specifier: ^21.0.1
         version: 21.0.1
@@ -435,9 +435,6 @@ importers:
       '@jsonforms/core':
         specifier: ^3.8.0
         version: 3.8.0
-      '@types/react-relay':
-        specifier: ^18.2.1
-        version: 18.2.1
       '@types/relay-runtime':
         specifier: ^20.1.1
         version: 20.1.1
@@ -445,8 +442,8 @@ importers:
         specifier: ^19.0.0
         version: 19.0.0
       relay-compiler:
-        specifier: ^20.1.1
-        version: 20.1.1
+        specifier: ^21.0.1
+        version: 21.0.1
       relay-runtime:
         specifier: ^21.0.1
         version: 21.0.1
@@ -4387,8 +4384,8 @@ packages:
   react-is@19.3.1:
     resolution: {integrity: sha512-RRieF6IyxQBkcK6pP8xOHprLTPW6QjRkbGdImtqNme+/hYVwCZkLQLdlZGOhUqXwkS9IEynaGvPJtv6XB/cz0Q==}
 
-  react-relay@20.1.1:
-    resolution: {integrity: sha512-pwl7wHHXCOx32dOg4TVNkhVojgGVvOBMo9pcMGeM1BIFYvmwGauKTtBB+qr5buXHGooCL8TXjMVg+ZLizIsbeQ==}
+  react-relay@21.0.1:
+    resolution: {integrity: sha512-08BBmpdolP8vslClnszG+g4vkcbVHvaoR0BDHyhicwpCfbtnVGe73/MfPja/xj30eLWSP5WPYNqZupTdEPZvtw==}
     peerDependencies:
       react: ^16.9.0 || ^17 || ^18 || ^19
 
@@ -4444,12 +4441,9 @@ packages:
     resolution: {integrity: sha512-dYqgNSZbDwkaJ2ceRd9ojCGjBq+mOm9LmtXnAnEGyHhN/5R7iDW2TRw3h+o/jCFxus3P2LfWIIiwowAjANm7IA==}
     engines: {node: '>= 0.4'}
 
-  relay-compiler@20.1.1:
-    resolution: {integrity: sha512-J/FFFLS/3vnbDkyQMw8l3Ev7dNHXMgC1RAs0fITz4Q63TFPOw142knKxY1Mm5ZZBABkAs9g2JghXaqM+phwTxw==}
+  relay-compiler@21.0.1:
+    resolution: {integrity: sha512-Wqlg3MtHyBlAYByVo24Wy9H3n2bAw991gPmzdo3XfNv+TzhI8zuGogtiae+7NORI7zhghgZaHC7Sp8S8ZPRYEA==}
     hasBin: true
-
-  relay-runtime@20.1.1:
-    resolution: {integrity: sha512-N98ZkkyuIHdXmHaPuljihM1QbFYXATF0gxA0CESFphszsQzXs9A/zZloVfzdOI/xg3B3CfM/5nozvIoeTDIcfw==}
 
   relay-runtime@21.0.1:
     resolution: {integrity: sha512-OS+We56sp6gkGVEcce9VCNOeg/sMbxT9unEoerQPgNAICHowSWrXNc6LJxF2OqjypxYF7kaLDSPPiaPii2Pw1g==}
@@ -9162,14 +9156,14 @@ snapshots:
 
   react-is@19.3.1: {}
 
-  react-relay@20.1.1(react@18.3.1):
+  react-relay@21.0.1(react@18.3.1):
     dependencies:
       '@babel/runtime': 7.29.14
       fbjs: 3.0.5
       invariant: 2.2.4
       nullthrows: 1.1.1
       react: 18.3.1
-      relay-runtime: 20.1.1
+      relay-runtime: 21.0.1
     transitivePeerDependencies:
       - encoding
 
@@ -9243,15 +9237,7 @@ snapshots:
       gopd: 1.2.0
       set-function-name: 2.0.2
 
-  relay-compiler@20.1.1: {}
-
-  relay-runtime@20.1.1:
-    dependencies:
-      '@babel/runtime': 7.29.14
-      fbjs: 3.0.5
-      invariant: 2.2.4
-    transitivePeerDependencies:
-      - encoding
+  relay-compiler@21.0.1: {}
 
   relay-runtime@21.0.1:
     dependencies:
