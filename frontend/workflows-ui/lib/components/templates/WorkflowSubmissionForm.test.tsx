@@ -67,14 +67,6 @@ const mockParameterUISchema = {
 };
 
 describe("SubmissionForm Component", () => {
-  beforeEach(() => {
-    vi.useFakeTimers();
-  });
-
-  afterAll(() => {
-    vi.clearAllTimers();
-  });
-
   it("should render ScanRangeInput custom renderer", () => {
     render(
       <WorkflowSubmissionForm
@@ -124,7 +116,10 @@ describe("SubmissionForm Component", () => {
   });
 
   it("should produce visit and parameters on submit", () => {
-    const callback = vi.fn();
+    const callback = vi.fn().mockResolvedValue({
+      workflowName: "workflowName",
+      workflowId: "workflowId",
+    });
     render(
       <WorkflowSubmissionForm
         name="numpy-benchmark"
@@ -151,6 +146,69 @@ describe("SubmissionForm Component", () => {
         size: 2000,
       },
     );
+  });
+
+  it("should show success snackbar on success", async () => {
+    const workflowName = "workflowName";
+    const workflowId = "workflowId";
+    const callback = vi.fn().mockResolvedValue({
+      workflowName: workflowName,
+      workflowId: workflowId,
+    });
+    render(
+      <WorkflowSubmissionForm
+        name="numpy-benchmark"
+
+        args={mockParameterSchema}
+        onSubmit={callback}
+      />,
+    );
+    const visitField = within(screen.getByTestId("visit-field")).getByRole(
+      "textbox",
+    );
+    fireEvent.change(visitField, { target: { value: "mg36964-1" } });
+    const submitButton = screen.getByTestId("submit-button");
+    fireEvent.click(submitButton);
+
+    expect(
+      await screen.findByText("Workflow submitted successfully", {
+        exact: false,
+      }),
+    ).toBeDefined();
+    expect(
+      await screen.findByText(workflowName, { exact: false }),
+    ).toBeDefined();
+    expect(
+      await screen.findByText("Go to workflow", { exact: false }),
+    ).toBeDefined();
+  });
+
+  it("should show error snackbar on error", async () => {
+    const errorMessage = "error message";
+    const callback = vi.fn().mockRejectedValue(Error(errorMessage));
+    render(
+      <WorkflowSubmissionForm
+        name="numpy-benchmark"
+
+        args={mockParameterSchema}
+        onSubmit={callback}
+      />,
+    );
+    const visitField = within(screen.getByTestId("visit-field")).getByRole(
+      "textbox",
+    );
+    fireEvent.change(visitField, { target: { value: "mg36964-1" } });
+    const submitButton = screen.getByTestId("submit-button");
+    fireEvent.click(submitButton);
+
+    expect(
+      await screen.findByText("Error on workflow submission:", {
+        exact: false,
+      }),
+    ).toBeDefined();
+    expect(
+      await screen.findByText(errorMessage, { exact: false }),
+    ).toBeDefined();
   });
 });
 
