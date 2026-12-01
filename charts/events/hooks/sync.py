@@ -149,63 +149,47 @@ class Controller(BaseHTTPRequestHandler):
             "value": filter.values
           })
 
-      visitExprs = []
-
       if namespace != "events":
-        visitExprs = [
+        visit_regex = f"(^|/){re.escape(namespace)}/?$"
+        dependency["filters"] = {
+          "exprLogicalOperator": "or",
+          "exprs": [
             {
-                "expr": f"blueskyVisit == {json.dumps(namespace)}",
-                "fields": [
-                    {
-                        "name": "blueskyVisit",
-                        "path": "body.doc.instrument_session",
-                    }
-                ],
+              "expr": f'visit == {json.dumps(namespace)}',
+              "fields": [
+                {"name": "visit", "path": "body.doc.instrument_session"},
+              ],
             },
             {
-                "expr": (
-                    f"gdaVisit =~ "
-                    f"{json.dumps(f'(^|/){re.escape(namespace)}/?$')}"
-                ),
-                "fields": [
-                    {
-                        "name": "gdaVisit",
-                        "path": "body.visitDirectory",
-                    }
-                ],
+              "expr": f'visit =~ {json.dumps(visit_regex)}',
+              "fields": [
+                {"name": "visit", "path": "body.visitDirectory"},
+              ],
             },
-        ]
-      if dataFilters or visitExprs:
-          filters = {}
+          ],
+        }
 
-          if dataFilters:
-              filters["data"] = dataFilters
+      if dataFilters:
+        dependency.setdefault("filters", {}).update({"data": dataFilters})
 
-          if visitExprs:
-              filters["exprs"] = visitExprs
-              filters["exprLogicalOperator"] = "or"
+      if dataFilters and namespace != "events":
+        dependency["filtersLogicalOperator"] = "and"
 
-          dependency.update({
-              "filters": filters,
-              "filtersLogicalOperator": "and",
-          })
       dependencies.append(dependency)
 
-      visit_source = {
-          "dependencyName": name,
-          "dataTemplate": (
-              '{{- $visit := dig "doc" "instrument_session" "" .Input.body -}}'
-              "{{- if $visit -}}"
-              "{{ $visit }}"
-              "{{- else -}}"
-              "{{ base .Input.body.visitDirectory }}"
-              "{{- end -}}"
-          ),
-      }
+      visitSource = (
+        '{{- $visit := dig "doc" "instrument_session" "" .Input.body -}}'
+        '{{- if $visit -}}{{ $visit }}'
+        '{{- else -}}{{ base .Input.body.visitDirectory }}{{- end -}}'
+      )
+
       sensorParams = [{
-          "src": visit_source,
-          "dest": "metadata.namespace",
-      }]
+          "src": {
+            "dependencyName": name,
+            "dataTemplate": visitSource
+          },
+          "dest": "metadata.namespace"
+        }]
       templateArgs = []
       for userParam in workflow.parameters:
         param_name: str = userParam.name
@@ -256,8 +240,11 @@ class Controller(BaseHTTPRequestHandler):
       if USE_PREPARE_SERVICE:
         payload = [
           {
-              "src": visit_source,
-              "dest": "namespace",
+            "src": {
+              "dependencyName": name,
+              "dataTemplate": visitSource
+            },
+            "dest": "namespace"
           },
           {
             "src": {"dependencyName": name, "contextKey": "id"},
