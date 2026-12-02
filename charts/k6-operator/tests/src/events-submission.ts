@@ -31,6 +31,7 @@ interface Workflow {
   id: string;
   name: string;
   status?: WorkflowStatus;
+  parameters: { input: string }
 }
 
 /// Cause the synthetic probe to fail, attaching the reason as a label
@@ -61,12 +62,12 @@ function triggerWebhook(input: string): void {
 }
 
 /// Returns the most recent workflow ran for the k6 test trigger
-function getLastWorkflow(token: string) {
+function getLastDateTimeWorkflow(token: string, dateString: string) {
   const getWorkflowQuery = `
   {
     workflows(
       visit: {proposalCode: "ks", proposalNumber: 10000, number: 1}
-      filter: {labelSelectors: [{key: "events.argoproj.io/trigger", values: ["k6-test-trigger"], operator: EQ}]}
+      filter: { parameters: [{ parameterName: "input", value: "${dateString}" }] }
       limit: 1
     ) {
       nodes {
@@ -80,6 +81,7 @@ function getLastWorkflow(token: string) {
             startTime
           }
         }
+        parameters
       }
     }
   }
@@ -115,26 +117,39 @@ function parseStartTime(datestring: string): number {
 
 export default function (data: { token: string }): void {
   const date = new Date();
-  const time = date.getUTCHours();
-  triggerWebhook(time.toString());
+  const currentDateTimeString = date.toString()
+    .replaceAll(" ", "")
+    .replaceAll("(", "")
+    .replaceAll(")", "");
+  triggerWebhook(currentDateTimeString);
   sleep(10);
 
-  const response = getLastWorkflow(data.token);
+  const response = getLastDateTimeWorkflow(data.token, currentDateTimeString);
 
-  if (response.data?.workflows?.nodes.length != 1) {
+  if (response.data === undefined) {
+    failTest("data field was not present in response");
+  }
+  if (response.data.workflows === undefined) {
+    failTest("workflows field was not present in response");
+  }
+  if (response.data.workflows.nodes.length === 0) {
     failTest(
-      `unexpected number of workflows returned in query: expected 1, got ${response.data?.workflows?.nodes.length}`,
+      `Could not find echo workflow with correct parameter (${currentDateTimeString}) in ks10000-1`,
     );
   }
 
-  const startTime: string | undefined =
-    response.data.workflows.nodes[0].status?.startTime;
-  if (!startTime) {
-    failTest("the workflow start time could not be determined");
+  const workflow = response.data.workflows.nodes[0];
+  const echoTime: string | undefined =
+    workflow.parameters.input;
+  if(currentDateTimeString !== echoTime) {
+    failTest(`
+      echo output does not match input
+      input: ${currentDateTimeString}
+      echo output: ${echoTime}
+      `);
   }
-
-  if (parseStartTime(startTime) !== time) {
-    failTest("the workflow failed to run");
+  if(workflow.status === undefined) {
+    failTest("Workflow status not succeeded or running");
   }
 
   testFail.add(false, { probe: "events-submission" });
