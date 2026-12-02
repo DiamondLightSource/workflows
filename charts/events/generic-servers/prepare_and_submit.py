@@ -113,31 +113,36 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(400, {"error": "missing namespace"})
             return
 
+        prepared = False
         token = _token(KUBE_TOKEN_FILE)
-        status = _prepare(namespace, token)
-        if status == 400:
-            # Not a real ISPyB session: nothing to prepare or submit.
-            self.log_message("no ISPyB session for %s; skipping", namespace)
-            self._reply(
-                200,
-                {"prepared": False, "skipped": True, "reason": "not an ISPyB session"},
-            )
-            return
-        if status == 403:
-            self.log_message(
-                "prepare denied for %s (status 403); skipping", namespace
-            )
-            self._reply(
-                200,
-                {"prepared": False, "skipped": True, "reason": "prepare denied"},
-            )
-            return
-        if status != 200:
-            # Transient or unknown failure: fail the trigger so it is retried.
-            self._reply(
-                502, {"prepared": False, "error": f"prepare returned status {status}"}
-            )
-            return
+        if "ks10000" in namespace:
+            self.log_message("preparation prevented for test namespace %s; submitting", namespace)
+        else:
+            status = _prepare(namespace, token)
+            if status == 400:
+                # Not a real ISPyB session: nothing to prepare or submit.
+                self.log_message("no ISPyB session for %s; skipping", namespace)
+                self._reply(
+                    200,
+                    {"prepared": prepared, "skipped": True, "reason": "not an ISPyB session"},
+                )
+                return
+            if status == 403:
+                self.log_message(
+                    "prepare denied for %s (status 403); skipping", namespace
+                )
+                self._reply(
+                    200,
+                    {"prepared": prepared, "skipped": True, "reason": "prepare denied"},
+                )
+                return
+            if status != 200:
+                # Transient or unknown failure: fail the trigger so it is retried.
+                self._reply(
+                    502, {"prepared": prepared, "error": f"prepare returned status {status}"}
+                )
+                return
+            prepared = True
 
         submitted = _submit(
             namespace,
@@ -153,7 +158,7 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(
                 200,
                 {
-                    "prepared": True,
+                    "prepared": prepared,
                     "submitted": True,
                     "alreadyExists": submitted == 409,
                 },
@@ -164,7 +169,7 @@ class Handler(BaseHTTPRequestHandler):
         )
         self._reply(
             502,
-            {"prepared": True, "submitted": False, "error": f"submit returned {submitted}"},
+            {"prepared": prepared, "submitted": False, "error": f"submit returned {submitted}"},
         )
 
     def _reply(self, code, body):
