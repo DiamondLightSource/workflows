@@ -659,7 +659,7 @@ groups:
     rules:
       - alert: PrometheusScrapeFailureWarning
         expr: |
-          up == 0
+          up{vcluster_loft_sh_fake_node!~"true"} == 0
         for: 5m
         labels:
           severity: warning
@@ -676,7 +676,7 @@ groups:
 
       - alert: PrometheusScrapeFailureCritical
         expr: |
-          up == 0
+          up{vcluster_loft_sh_fake_node!~"true"} == 0
         for: 15m
         labels:
           severity: critical
