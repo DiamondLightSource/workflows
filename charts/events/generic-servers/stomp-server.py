@@ -64,7 +64,14 @@ class ConnectionManager:
             logging.error("No config supplied")
             return
         logging.debug("Using config: %s", config)
-        conn = stomp.Connection([(config.host, config.port)], heartbeats=(10000, 10000))
+        conn = stomp.Connection(
+            [(config.host, config.port)],
+            heartbeats=(10000, 10000),
+            reconnect_attempts_max=-1,  # Unlimited retries
+            reconnect_sleep_initial=1.0,  # 1 second
+            reconnect_sleep_increase=1.0,  # +100% sleep each retry...
+            reconnect_sleep_max=60 * 60,  # ...up to a 1 hour maximum sleep
+        )
         conn.set_listener("", _StompListener(self.queue, conn, config))
         connect_and_subscribe(conn, config)
         self.connection = conn
