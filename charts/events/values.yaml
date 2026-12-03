@@ -46,6 +46,13 @@ eventSources:
         host: b01-1-rabbitmq-daq.diamond.ac.uk
         port: 61613
         destination: /topic/public.worker.event
+    - beamline: p99
+      stompConfig:
+        user: guest
+        password: guest
+        host: p99-rabbitmq-daq.diamond.ac.uk
+        port: 61613
+        destination: /topic/public.worker.event
   webhook:
     - name: webhook-test
       beamline: test-beamline
