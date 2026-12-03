@@ -7,6 +7,7 @@ import stomp.utils
 import queue
 import json
 import os
+import threading
 from concurrent import futures
 from pydantic import BaseModel, ConfigDict
 from typing import Literal
@@ -54,8 +55,10 @@ def connect_and_subscribe(conn: stomp.Connection, config: EventSourceConfig):
 
 class ConnectionManager:
     def __init__(self):
-        self.connection: stomp.Connection
+        self.connection: stomp.Connection | None = None
         self.queue = queue.SimpleQueue()
+        self._close_lock = threading.Lock()
+        self._listener: _StompListener | None = None
 
     def create_connection(self, request: generic_pb2.EventSource) -> None:
         config = parse_config(request.config)
@@ -72,15 +75,33 @@ class ConnectionManager:
             reconnect_sleep_increase=1.0,  # +100% sleep each retry...
             reconnect_sleep_max=60 * 60,  # ...up to a 1 hour maximum sleep
         )
-        conn.set_listener("", _StompListener(self.queue, conn, config))
-        connect_and_subscribe(conn, config)
+        listener = _StompListener(self.queue, conn, config)
+        conn.set_listener("", listener)
         self.connection = conn
+        self._listener = listener
+        try:
+            connect_and_subscribe(conn, config)
+        except Exception:
+            self.close()
+            raise
 
     def get_queue(self) -> queue.SimpleQueue:
         return self.queue
 
-    def get_connection(self) -> stomp.Connection:
+    def get_connection(self) -> stomp.Connection | None:
         return self.connection
+
+    def close(self) -> None:
+        with self._close_lock:
+            if self._listener:
+                self._listener.stop()
+            conn, self.connection = self.connection, None
+            if conn:
+                try:
+                    if conn.is_connected():
+                        conn.disconnect()
+                except:
+                    logging.exception("Error while disconnection from broker")
 
 
 class _StompListener(stomp.ConnectionListener):
@@ -89,6 +110,10 @@ class _StompListener(stomp.ConnectionListener):
         self.conn = conn
         self.config = config
         self.start_messages = ExpiringDict(100, 60**2 * 24)  # One day expiry
+        self._closing = threading.Event()
+
+    def stop(self) -> None:
+        self._closing.set()
 
     def _add_start_message(self, message: dict) -> None:
         uid: str | None = message.get("doc", {}).get("uid")
@@ -112,8 +137,14 @@ class _StompListener(stomp.ConnectionListener):
         logging.info("Connected to STOMP broker")
 
     def on_disconnected(self):
+        if self._closing.is_set():
+            logging.info("Disconnected from broker (closed by client)")
+            return
         logging.warning("Disconnected from broker. Attempting reconnection...")
-        connect_and_subscribe(self.conn, self.config)
+        try:
+            connect_and_subscribe(self.conn, self.config)
+        except Exception:
+            logging.exception("Reconnection failed")
 
     def on_error(self, frame: stomp.utils.Frame) -> None:
         logging.error("Broker error: %s", frame.body)
@@ -143,13 +174,16 @@ class StompEventServicer(generic_pb2_grpc.EventingServicer):
         conn_manager = ConnectionManager()
         conn_manager.create_connection(request)
         msg_queue = conn_manager.get_queue()
-        while msg_queue:
-            try:
-                msg = msg_queue.get(timeout=1)
-            except queue.Empty:
-                continue
+        try:
+            while context.is_active():
+                try:
+                    msg = msg_queue.get(timeout=1)
+                except queue.Empty:
+                    continue
 
-            yield _build_event(msg)
+                yield _build_event(msg)
+        finally:
+            conn_manager.close()
 
 
 def serve():
