@@ -124,12 +124,6 @@ kyverno:
       logging:
         verbosity: 0
 
-sessionspaces:
-  enabled: false
-  targetRevision: production
-  extraValuesFiles: []
-  valuesObject: {}
-
 sessionspacesController:
   enabled: true
   targetRevision: production
