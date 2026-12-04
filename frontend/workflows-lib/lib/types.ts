@@ -67,7 +67,7 @@ export interface Template {
 export interface WorkflowQueryFilter {
   creator?: string;
   template?: string;
-  workflowStatusFilter?: WorkflowStatusBool;
+  statuses?: WorkflowStatusKind[];
 }
 
 export enum ScienceGroup {
@@ -86,12 +86,12 @@ export interface WorkflowTemplatesFilter {
   scienceGroup?: ScienceGroup[];
 }
 
-export interface WorkflowStatusBool {
-  pending?: boolean;
-  running?: boolean;
-  succeeded?: boolean;
-  failed?: boolean;
-  error?: boolean;
+export enum WorkflowStatusKind {
+  Pending = "PENDING",
+  Running = "RUNNING",
+  Succeeded = "SUCCEEDED",
+  Failed = "FAILED",
+  Error = "ERROR",
 }
 
 export interface SubmissionSuccessMessage {

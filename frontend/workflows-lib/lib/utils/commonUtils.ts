@@ -1,5 +1,10 @@
 import { Visit, regexToVisit } from "@diamondlightsource/sci-react-ui";
-import { TemplateSource, ScienceGroup, Workflow } from "../types";
+import {
+  TemplateSource,
+  ScienceGroup,
+  Workflow,
+  WorkflowStatusKind,
+} from "../types";
 
 const visitRegex = /^([a-z]{2})([1-9]\d*)-([1-9]\d*)/;
 
@@ -80,6 +85,14 @@ export function convertStringToScienceGroup(
   const values = Object.values(ScienceGroup) as string[];
   const index = values.indexOf(input);
   return index >= 0 ? Object.values(ScienceGroup)[index] : undefined;
+}
+
+export function convertStringToWorkflowStatusInput(
+  input: string,
+): WorkflowStatusKind | undefined {
+  const values = Object.values(WorkflowStatusKind) as string[];
+  const index = values.indexOf(input.toUpperCase());
+  return index >= 0 ? Object.values(WorkflowStatusKind)[index] : undefined;
 }
 
 /**
