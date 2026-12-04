@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.20](https://github.com/DiamondLightSource/workflows/compare/relay-workflows-lib@v0.1.19...relay-workflows-lib@v0.1.20) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @diamondlightsource/workflows-lib-shared bumped from ^0.1.2 to ^0.1.3
+    * workflows-lib bumped from ^0.1.15 to ^0.1.16
+
 ## [0.1.19](https://github.com/DiamondLightSource/workflows/compare/relay-workflows-lib@v0.1.18...relay-workflows-lib@v0.1.19) (2026-11-17)
 
 ### Bug Fixes

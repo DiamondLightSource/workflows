@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.22](https://github.com/DiamondLightSource/workflows/compare/dashboard@v0.1.21...dashboard@v0.1.22) (2026-12-04)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * relay-workflows-lib bumped from ^0.1.19 to ^0.1.20
+    * workflows-lib bumped from ^0.1.15 to ^0.1.16
+
 ## [0.1.21](https://github.com/DiamondLightSource/workflows/compare/dashboard@v0.1.20...dashboard@v0.1.21) (2026-11-17)
 
 ### Bug Fixes
