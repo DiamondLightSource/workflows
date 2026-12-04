@@ -1,4 +1,5 @@
-import { graphql, HttpResponse, http } from "msw";
+import { HttpResponse, http } from "msw";
+import { graphql } from "msw/graphql";
 import {
   RetriggerWorkflowQuery$data,
   RetriggerWorkflowQuery$variables,
