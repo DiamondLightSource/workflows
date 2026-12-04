@@ -71,7 +71,7 @@ authGateway:
   image:
     registry: ghcr.io
     repository: diamondlightsource/workflows-auth-gateway
-    tag: 0.1.3
+    tag: 0.1.4
     pullPolicy: IfNotPresent
     pullSecrets: []
   graphUrl: https://workflows.diamond.ac.uk/graphql
