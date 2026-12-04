@@ -165,7 +165,9 @@ pub struct DatetimeOperatorInput {
 #[derive(Debug, Default, Clone, InputObject)]
 pub struct WorkflowFilter {
     /// The status of the workflow (e.g., pending, running, succeeded, failed, error)
-    workflow_status_filter: Option<WorkflowStatusFilter>,
+    /// Only workflows with statuses included in the list are shown (OR is applied to statuses in the list)
+    /// If the list is empty no status filter is applied
+    statuses: Option<Vec<WorkflowStatusKind>>,
 
     /// The fedid of the user who created the workflow
     creator: Option<Creator>,
@@ -230,8 +232,7 @@ impl WorkflowFilter {
     fn create_label_selection(&self) -> String {
         let mut label_selectors = Vec::new();
 
-        self.workflow_status_filter
-            .generate_labels(&mut label_selectors);
+        self.statuses.generate_labels(&mut label_selectors);
 
         self.creator.generate_labels(&mut label_selectors);
 
@@ -300,58 +301,47 @@ impl WorkflowFilter {
     }
 }
 
-/// Represents workflow status filters
-#[allow(clippy::missing_docs_in_private_items)]
-#[derive(Debug, Default, Clone, InputObject)]
-struct WorkflowStatusFilter {
-    #[graphql(default = false)]
-    pending: bool,
-    #[graphql(default = false)]
-    running: bool,
-    #[graphql(default = false)]
-    succeeded: bool,
-    #[graphql(default = false)]
-    failed: bool,
-    #[graphql(default = false)]
-    error: bool,
+/// Possible states of a workflow
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug, Hash)]
+enum WorkflowStatusKind {
+    /// Workflow has pending status
+    Pending,
+    /// Workflow has running status
+    Running,
+    /// Workflow has succeeded status
+    Succeeded,
+    /// Workflow has failed status
+    Failed,
+    /// Workflow has error status
+    Error,
 }
 
-#[allow(clippy::missing_docs_in_private_items)]
-impl WorkflowStatusFilter {
-    pub fn is_enabled(&self) -> bool {
-        self.pending || self.running || self.succeeded || self.failed || self.error
-    }
-
-    fn to_phases(&self) -> Vec<&'static str> {
-        let mut phases = Vec::new();
-        if self.pending {
-            phases.push("Pending");
+impl WorkflowStatusKind {
+    /// Returns the string representation of the variant
+    fn as_phase(&self) -> String {
+        match self {
+            WorkflowStatusKind::Pending => String::from("Pending"),
+            WorkflowStatusKind::Running => String::from("Running"),
+            WorkflowStatusKind::Succeeded => String::from("Succeeded"),
+            WorkflowStatusKind::Failed => String::from("Failed"),
+            WorkflowStatusKind::Error => String::from("Error"),
         }
-        if self.running {
-            phases.push("Running");
-        }
-        if self.succeeded {
-            phases.push("Succeeded");
-        }
-        if self.failed {
-            phases.push("Failed");
-        }
-        if self.error {
-            phases.push("Error");
-        }
-        phases
     }
 }
 
-impl GraphFilter for WorkflowStatusFilter {
+impl GraphFilter for Vec<WorkflowStatusKind> {
     fn generate_labels(&self, labels: &mut Vec<String>) {
-        if self.is_enabled() {
-            let status_label = format!(
-                "workflows.argoproj.io/phase in ({})",
-                self.to_phases().join(", ")
-            );
-            labels.push(status_label);
+        if self.is_empty() {
+            return;
         }
+
+        labels.push(format!(
+                "workflows.argoproj.io/phase in ({})",
+            self.iter()
+                .map(WorkflowStatusKind::as_phase)
+                .collect::<Vec::<String>>()
+                .join(", ")
+        ));
     }
 }
 
