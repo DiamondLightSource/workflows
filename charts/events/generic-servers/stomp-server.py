@@ -101,14 +101,14 @@ class ConnectionManager:
                     if conn.is_connected():
                         conn.disconnect()
                 except:
-                    logging.exception("Error while disconnection from broker")
+                    logging.exception("Error while disconnecting from broker")
 
 
 class _StompListener(stomp.ConnectionListener):
     def __init__(self, q, conn, config):
         self.q: queue.SimpleQueue = q
         self.conn = conn
-        self.config = config
+        self.config: EventSourceConfig = config
         self.start_messages = ExpiringDict(100, 60**2 * 24)  # One day expiry
         self._closing = threading.Event()
 
@@ -120,37 +120,49 @@ class _StompListener(stomp.ConnectionListener):
         if uid:
             self.start_messages[uid] = message
         else:
-            logging.warning("The uid field is missing from this 'start' message")
+            logging.warning(
+                "%s: The uid field is missing from this 'start' message",
+                self.config.host,
+            )
 
     def _merge_stop_with_start(self, stop_message: dict) -> dict:
         uid: str | None = stop_message.get("doc", {}).get("run_start")
         if uid:
             start_message = self.start_messages.pop(uid, None)
             if not start_message:
-                logging.error(f"Unable to find start message with uid {uid}")
+                logging.error(
+                    f"{self.config.host}: Unable to find start message with uid {uid}"
+                )
             else:
                 return conservative_merger.merge(stop_message, start_message)
-        logging.error(f"The run_start field is missing from the 'stop' message")
+        logging.error(
+            "%s: The run_start field is missing from the 'stop' message",
+            self.config.host,
+        )
         return stop_message
 
     def on_connected(self, frame: stomp.utils.Frame) -> None:
-        logging.info("Connected to STOMP broker")
+        logging.info("%s: Connected to STOMP broker", self.config.host)
 
     def on_disconnected(self):
         if self._closing.is_set():
-            logging.info("Disconnected from broker (closed by client)")
+            logging.info(
+                "%s: Disconnected from broker (closed by client)", self.config.host
+            )
             return
-        logging.warning("Disconnected from broker. Attempting reconnection...")
+        logging.warning(
+            "%s: Disconnected from broker. Attempting reconnection...", self.config.host
+        )
         try:
             connect_and_subscribe(self.conn, self.config)
         except Exception:
             logging.exception("Reconnection failed")
 
     def on_error(self, frame: stomp.utils.Frame) -> None:
-        logging.error("Broker error: %s", frame.body)
+        logging.error("%s: Broker error: %s", self.config.host, frame.body)
 
     def on_message(self, frame: stomp.utils.Frame) -> None:
-        logging.debug("Message received: %s", frame.body)
+        logging.debug("%s: Message received: %s", self.config.host, frame.body)
         if isinstance(frame.body, str):
             messageJson = json.loads(frame.body)
             message_type = messageJson.get("name")
@@ -163,10 +175,12 @@ class _StompListener(stomp.ConnectionListener):
                     self.q.put(json.dumps(matched_message))
 
             else:
-                logging.debug(f"Unsupported message type: {message_type}")
+                logging.debug(
+                    f"{self.config.host}: Unsupported message type: {message_type}"
+                )
 
     def on_heartbeat(self) -> None:
-        logging.debug("Hearbeat received")
+        logging.debug("%s: Hearbeat received", self.config.host)
 
 
 class StompEventServicer(generic_pb2_grpc.EventingServicer):
