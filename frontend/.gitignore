@@ -16,3 +16,7 @@ dist-ssr
 storybook-static
 
 *.tsbuildinfo
+dashboard-2/public/mockServiceWorker.js
+
+# Generated GraphQL files
+**/__generated__/
