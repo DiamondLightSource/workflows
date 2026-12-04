@@ -37,6 +37,10 @@ updates:
       - /workflows-cli/
     schedule:
       interval: weekly
+    ignore:
+      # Blocked until typify supports schemars 1.x: https://github.com/oxidecomputer/typify/issues/886
+      - dependency-name: schemars
+        versions: [">=0.9.0"]
     groups:
       kube:
         patterns:
