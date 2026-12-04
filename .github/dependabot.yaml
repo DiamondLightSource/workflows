@@ -17,7 +17,6 @@ updates:
   - package-ecosystem: docker
     directories:
       - /backend/
-      - /backend/sessionspaces/.devcontainer/
       - /backend/graph-proxy/.devcontainer/
       - /workflows-cli/.devcontainer/
       - /frontend/

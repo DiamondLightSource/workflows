@@ -40,14 +40,11 @@ kyverno:
           cpu: 100m
           memory: 1Gi
 
-sessionspaces:
+sessionspacesController:
   enabled: true
   targetRevision: HEAD
   extraValueFiles:
-    - dev-values.yaml
-
-sessionspacesController:
-  enabled: false
+    - staging-values.yaml
 
 sealedsecrets:
   enabled: false
