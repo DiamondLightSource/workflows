@@ -1,9 +1,0 @@
-dependencies:
-- name: common
-  repository: oci://docker.io/bitnamicharts
-  version: 2.41.0
-- name: database
-  repository: file://./charts/database
-  version: 0.1.0
-digest: sha256:552b5d76754fc46cc05d4b14f24e48c9f1a39018f8497490a0bfc22bbcb97638
-generated: "2026-11-16T08:12:35.120657165Z"
