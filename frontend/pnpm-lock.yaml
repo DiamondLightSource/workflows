@@ -439,8 +439,8 @@ importers:
         specifier: ^18.2.1
         version: 18.2.1
       '@types/relay-runtime':
-        specifier: ^19.0.3
-        version: 19.0.3
+        specifier: ^20.1.1
+        version: 20.1.1
       '@types/relay-test-utils':
         specifier: ^19.0.0
         version: 19.0.0
@@ -2466,8 +2466,8 @@ packages:
   '@types/react@18.3.31':
     resolution: {integrity: sha512-vfEqpXTvwT91yhmwdfouStN2hSKwTvyRs8qpLfADyrq/kxDw0hZM7Wk9Ug1FELj8hIby+S/+kQCSRFF32nv2Qw==}
 
-  '@types/relay-runtime@19.0.3':
-    resolution: {integrity: sha512-pvpWWQq5e9KeESF8klQaP2igLLhr2bRd3XxVCxNpGElsPQiP6Mejr59RT9/OGY3O3i8jAGGQsshVe0QCQDbxNg==}
+  '@types/relay-runtime@20.1.1':
+    resolution: {integrity: sha512-loM2iJteknnJcsxrynmBVb7pIDkSkJUuCMnAa/oDFcrvaxkDvq8iy0J2UshMdDy14iJJocDblXeAu7c6Q1+Ucw==}
 
   '@types/relay-test-utils@19.0.0':
     resolution: {integrity: sha512-yC/wVgDetV+88HrHLKlesIfju3RGsp32vLs0IiwBPKD0npQSTrFddcP3FNPe5Kkk4/Y/kgY3oR/DA8g8Bmmppw==}
@@ -6963,7 +6963,7 @@ snapshots:
   '@types/react-relay@18.2.1':
     dependencies:
       '@types/react': 18.3.31
-      '@types/relay-runtime': 19.0.3
+      '@types/relay-runtime': 20.1.1
 
   '@types/react-resizable@3.0.8':
     dependencies:
@@ -6978,13 +6978,13 @@ snapshots:
       '@types/prop-types': 15.7.15
       csstype: 3.2.4
 
-  '@types/relay-runtime@19.0.3': {}
+  '@types/relay-runtime@20.1.1': {}
 
   '@types/relay-test-utils@19.0.0':
     dependencies:
       '@types/react': 18.3.31
       '@types/react-relay': 18.2.1
-      '@types/relay-runtime': 19.0.3
+      '@types/relay-runtime': 20.1.1
 
   '@types/resolve@1.20.6': {}
 
