@@ -63,6 +63,7 @@ export default function ContractedTypography({
               textOverflow: "ellipsis",
               display: "-webkit-box",
               WebkitLineClamp: noWrapAfterLines,
+              // eslint-disable-next-line @typescript-eslint/no-deprecated -- required by -webkit-line-clamp
               WebkitBoxOrient: "vertical",
             },
             ...(typographyProps.sx ? [typographyProps.sx].flat() : []),

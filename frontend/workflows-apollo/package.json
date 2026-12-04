@@ -33,9 +33,9 @@
   },
   "devDependencies": {
     "@graphql-codegen/cli": "8.0.0",
-    "@graphql-codegen/typescript-operations": "7.0.1",
-    "@storybook/addon-docs": "^10.6.7",
-    "@storybook/react-vite": "^10.6.7",
+    "@graphql-codegen/typescript-operations": "7.0.3",
+    "@storybook/addon-docs": "^10.6.9",
+    "@storybook/react-vite": "^10.6.9",
     "@types/jest": "^30.0.0",
     "storybook-addon-apollo-client": "^11.0.1"
   }
