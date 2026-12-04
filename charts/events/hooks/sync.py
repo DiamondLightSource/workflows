@@ -150,21 +150,43 @@ class Controller(BaseHTTPRequestHandler):
           })
 
       if namespace != "events":
-        dataFilters.append({
-          "path": "body.doc.instrument_session",
-          "type": "string",
-          "value": [namespace],
-        })
+        visit_regex = f"(^|/){re.escape(namespace)}/?$"
+        dependency["filters"] = {
+          "exprLogicalOperator": "or",
+          "exprs": [
+            {
+              "expr": f'visit == {json.dumps(namespace)}',
+              "fields": [
+                {"name": "visit", "path": "body.doc.instrument_session"},
+              ],
+            },
+            {
+              "expr": f'visit =~ {json.dumps(visit_regex)}',
+              "fields": [
+                {"name": "visit", "path": "body.visitDirectory"},
+              ],
+            },
+          ],
+        }
 
       if dataFilters:
-        dependency.update({"filters": {"data": dataFilters}})
+        dependency.setdefault("filters", {}).update({"data": dataFilters})
+
+      if dataFilters and namespace != "events":
+        dependency["filtersLogicalOperator"] = "and"
 
       dependencies.append(dependency)
+
+      visitSource = (
+        '{{- $visit := dig "doc" "instrument_session" "" .Input.body -}}'
+        '{{- if $visit -}}{{ $visit }}'
+        '{{- else -}}{{ base .Input.body.visitDirectory }}{{- end -}}'
+      )
 
       sensorParams = [{
           "src": {
             "dependencyName": name,
-            "dataKey": "body.doc.instrument_session"
+            "dataTemplate": visitSource
           },
           "dest": "metadata.namespace"
         }]
@@ -220,7 +242,7 @@ class Controller(BaseHTTPRequestHandler):
           {
             "src": {
               "dependencyName": name,
-              "dataKey": "body.doc.instrument_session"
+              "dataTemplate": visitSource
             },
             "dest": "namespace"
           },
