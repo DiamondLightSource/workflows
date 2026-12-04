@@ -1,4 +1,4 @@
-import { JSONObject } from "../../types";
+import { JSONObject } from "workflows-ui";
 
 export function externalRedirect(url: string) {
   window.location.assign(url);

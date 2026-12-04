@@ -75,14 +75,14 @@ export interface WorkflowQueryFilter {
 
 export enum ScienceGroup {
   MX = "MX",
-  Examples = "EXAMPLES",
-  MagneticMaterials = "MAGNETIC_MATERIALS",
-  CondensedMatter = "CONDENSED_MATTER",
-  Imaging = "IMAGING",
-  BioCryoImaging = "BIO_CRYO_IMAGING",
-  Surfaces = "SURFACES",
-  Crystallography = "CRYSTALLOGRAPHY",
-  Spectroscopy = "SPECTROSCOPY",
+  Examples = "Examples",
+  MagneticMaterials = "Magnetic Materials",
+  CondensedMatter = "Soft Condensed Matter",
+  Imaging = "Imaging and Microscopy",
+  BioCryoImaging = "Biological Cryo-Imaging",
+  Surfaces = "Structures and Surfaces",
+  Crystallography = "Crystallography",
+  Spectroscopy = "Spectroscopy",
 }
 
 export interface WorkflowTemplatesFilter {
