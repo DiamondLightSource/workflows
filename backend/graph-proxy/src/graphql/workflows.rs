@@ -1938,7 +1938,7 @@ mod tests {
             query {{
                 workflows(
                     visit: {{proposalCode: "{}", proposalNumber: {}, number: {}}},
-                    filter: {{ workflowStatusFilter: {{ error: true }}, creator: "enu43627" }}
+                    filter: {{ statuses: [ERROR], creator: "enu43627" }}
                 ) {{
                     nodes {{
                         name
@@ -1968,7 +1968,7 @@ mod tests {
             query {{
                 workflows(
                     visit: {{proposalCode: "{}", proposalNumber: {}, number: {}}},
-                    filter: {{ workflowStatusFilter: {{ failed: true, error: true, succeeded: false, pending: false, running: false }} }}
+                    filter: {{ statuses: [FAILED, ERROR] }}
                 ) {{
                     nodes {{
                         name

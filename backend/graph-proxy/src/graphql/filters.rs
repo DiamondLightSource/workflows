@@ -336,7 +336,7 @@ impl GraphFilter for Vec<WorkflowStatusKind> {
         }
 
         labels.push(format!(
-                "workflows.argoproj.io/phase in ({})",
+            "workflows.argoproj.io/phase in ({})",
             self.iter()
                 .map(WorkflowStatusKind::as_phase)
                 .collect::<Vec::<String>>()
@@ -485,7 +485,7 @@ mod tests {
     use super::{
         Creator, DatetimeOperatorInput, ScienceGroup, Template, WorkflowAnnotationFilter,
         WorkflowFilter, WorkflowLabelSelectorInput, WorkflowLabelSelectorOperator,
-        WorkflowParameterFilter, WorkflowStatusFilter, WorkflowTemplatesFilter,
+        WorkflowParameterFilter, WorkflowStatusKind, WorkflowTemplatesFilter,
     };
     use url::Url;
 
@@ -573,7 +573,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             annotations: None,
             labels: None,
             parameters: Some(vec![parameter_filter("scan_number", "12345")]),
@@ -591,7 +591,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             annotations: None,
             labels: None,
             parameters: Some(vec![parameter_filter("scan_number", "12345")]),
@@ -609,7 +609,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             annotations: None,
             parameters: Some(vec![parameter_filter("scan_number", "12345")]),
@@ -628,7 +628,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -647,7 +647,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             annotations: None,
             parameters: Some(vec![
@@ -669,7 +669,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             annotations: None,
             parameters: Some(vec![
@@ -692,7 +692,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: Some(vec![parameter_filter("scan_number", "12345")]),
             annotations: None,
@@ -716,7 +716,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![annotation_filter("example.com/foo", "bar")]),
@@ -733,7 +733,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![annotation_filter("example.com/foo", "bar")]),
@@ -750,7 +750,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![annotation_filter("example.com/foo", "bar")]),
@@ -767,7 +767,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![
@@ -790,7 +790,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![
@@ -814,7 +814,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -835,7 +835,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -856,7 +856,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -877,7 +877,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -898,7 +898,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -1005,7 +1005,7 @@ mod tests {
             creator: None,
             template: None,
             annotations: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: Some(vec![WorkflowLabelSelectorInput {
                 key: "beamline".to_string(),
                 operator: WorkflowLabelSelectorOperator::Eq,
@@ -1026,7 +1026,7 @@ mod tests {
             creator: Some(creator),
             template: None,
             annotations: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: Some(vec![WorkflowLabelSelectorInput {
                 key: "beamline".to_string(),
                 operator: WorkflowLabelSelectorOperator::Eq,
@@ -1048,7 +1048,7 @@ mod tests {
             creator: None,
             template: None,
             annotations: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: Some(vec![WorkflowLabelSelectorInput {
                 key: "beamline".to_string(),
                 operator: WorkflowLabelSelectorOperator::Eq,
@@ -1125,7 +1125,7 @@ mod tests {
         let filters = WorkflowFilter {
             creator: Some(creator),
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -1140,20 +1140,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn phase() {
+    async fn status() {
         let creator = Creator("test".to_string());
-        let phases = WorkflowStatusFilter {
-            error: false,
-            failed: false,
-            pending: false,
-            succeeded: false,
-            running: true,
-        };
+        let statuses = vec![WorkflowStatusKind::Running];
 
         let filters = WorkflowFilter {
             creator: Some(creator),
             template: None,
-            workflow_status_filter: Some(phases),
+            statuses: Some(statuses),
             labels: None,
             parameters: None,
             annotations: None,
@@ -1168,20 +1162,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn multi_phase() {
+    async fn multiple_statuses() {
         let creator = Creator("test".to_string());
-        let phases = WorkflowStatusFilter {
-            error: false,
-            failed: true,
-            pending: false,
-            succeeded: false,
-            running: true,
-        };
+        let statuses = vec![WorkflowStatusKind::Running, WorkflowStatusKind::Failed];
 
         let filters = WorkflowFilter {
             creator: Some(creator),
             template: None,
-            workflow_status_filter: Some(phases),
+            statuses: Some(statuses),
             labels: None,
             parameters: None,
             annotations: None,
@@ -1192,6 +1180,28 @@ mod tests {
         assert_eq!(
             labels,
             "workflows.argoproj.io/phase in (Running, Failed),workflows.argoproj.io/creator-preferred-username=test"
+        );
+    }
+
+    #[tokio::test]
+    async fn empty_statuses_field() {
+        let creator = Creator("test".to_string());
+        let statuses = Vec::new();
+
+        let filters = WorkflowFilter {
+            creator: Some(creator),
+            template: None,
+            statuses: Some(statuses),
+            labels: None,
+            parameters: None,
+            annotations: None,
+            submitted_time: None,
+        };
+
+        let labels = filters.create_label_selection();
+        assert_eq!(
+            labels,
+            "workflows.argoproj.io/creator-preferred-username=test"
         );
     }
 
@@ -1243,19 +1253,13 @@ mod tests {
     #[tokio::test]
     async fn creator_phase_template() {
         let creator = Creator("test".to_string());
-        let phases = WorkflowStatusFilter {
-            error: false,
-            failed: false,
-            pending: false,
-            succeeded: false,
-            running: true,
-        };
+        let phases = vec![WorkflowStatusKind::Running];
         let template = Template("template-name".to_string());
 
         let filters = WorkflowFilter {
             creator: Some(creator),
             template: Some(template),
-            workflow_status_filter: Some(phases),
+            statuses: Some(phases),
             labels: None,
             parameters: None,
             annotations: None,
