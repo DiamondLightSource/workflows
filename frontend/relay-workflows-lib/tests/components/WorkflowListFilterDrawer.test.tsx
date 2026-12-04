@@ -95,7 +95,7 @@ describe("WorkflowListFilterDrawer", () => {
     expect(mockApplyFilter).toHaveBeenCalledWith({
       creator: undefined,
       template: "Mock C",
-      workflowStatusFilter: undefined,
+      statuses: undefined,
     });
   });
 });
