@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useRef, useState, useCallback } from "react";
 import { Box, Stack, Typography } from "@mui/material";
-import { VisitInput, visitToText } from "@diamondlightsource/sci-react-ui";
+import { visitToText } from "@diamondlightsource/sci-react-ui";
+import { CaseInsensitiveVisitInput } from "../components/CaseInsensitiveVisitInput";
 import WorkflowListFilterDrawer from "../components/WorkflowListFilterDrawer";
 import {
   WorkflowErrorBoundaryWithRetry,
@@ -120,7 +121,7 @@ const WorkflowsListView: React.FC<WorkflowsListViewProps> = ({
       <Box width="100%" mb={2}>
         <Stack direction="row" spacing={4} alignItems="flex-start">
           <Stack spacing={2}>
-            <VisitInput
+            <CaseInsensitiveVisitInput
               onSubmit={handleVisitSubmit}
               visit={visit ?? undefined}
             />

@@ -14,8 +14,9 @@ const WorkflowsListPage: React.FC = () => {
     }
   }, [visitid]);
 
-  const instrumentSessionID =
-    visitid ?? localStorage.getItem("instrumentSessionID");
+  const instrumentSessionID = (
+    visitid ?? localStorage.getItem("instrumentSessionID")
+  )?.toLowerCase();
 
   useEffect(() => {
     if (!visitid && instrumentSessionID) {

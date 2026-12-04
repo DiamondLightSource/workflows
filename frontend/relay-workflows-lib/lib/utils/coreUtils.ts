@@ -17,7 +17,7 @@ export const useVisitInput = (initialVisitId?: string | null) => {
   const handleVisitSubmit = (visit: Visit | null) => {
     if (visit) {
       const route = location.pathname.split("/")[1]; // Extract the first segment of the path
-      const visitid = visitToText(visit);
+      const visitid = visitToText(visit).toLowerCase();
       localStorage.setItem("instrumentSessionID", visitid);
       Promise.resolve(navigate(`/${route}/${visitid}/`))
         .then(() => {
