@@ -63,16 +63,6 @@
         }
       ]
     },
-    "backend/sessionspaces": {
-      "release-type": "rust",
-      "extra-files": [
-        {
-          "type": "yaml",
-          "path": "/charts/sessionspaces/Chart.yaml",
-          "jsonpath": "$.appVersion"
-        }
-      ]
-    },
     "backend/sessionspaces-controller": {
       "release-type": "rust",
       "extra-files": [

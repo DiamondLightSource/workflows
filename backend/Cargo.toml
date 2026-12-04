@@ -6,7 +6,6 @@ members = [
     "auth-broker",
     "graph-proxy",
     "auth-gateway",
-    "sessionspaces",
     "sessionspaces-controller",
     "telemetry",
 ]
@@ -81,7 +80,6 @@ sea-orm = { version = "2.0.0-rc", features = [
     "with-chrono",
 ] }
 tokio-tungstenite = "0.28.0"
-tower = "0.5.3"
 moka = { version = "0.12.11", features = ["future"] }
 env_logger = "0.11.8"
 axum-test = "18.4.1"

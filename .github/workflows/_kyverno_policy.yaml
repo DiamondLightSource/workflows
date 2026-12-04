@@ -32,8 +32,6 @@ jobs:
           helm repo add localstack https://localstack.github.io/helm-charts
           helm repo update
           helm dep build charts/workflows
-          helm dep build charts/sessionspaces
-          helm dep build charts/sessionspaces/charts/database
           helm dep build charts/identity-mapper
           helm dep build charts/events
 
@@ -64,7 +62,6 @@ jobs:
       - name: Deploy and wait for Policies, ClusterRoles, and ClusterRoleBindings
         run: |
           KINDS='.kind == "Policy" or .kind == "ClusterPolicy" or .kind == "GeneratingPolicy" or .kind == "ClusterRole" or .kind == "ClusterRoleBinding" or .kind == "ValidatingAdmissionPolicy" or .kind == "ValidatingAdmissionPolicyBinding" or .kind == "MutatingAdmissionPolicy" or .kind == "MutatingAdmissionPolicyBinding"'
-          helm template sessionspaces charts/sessionspaces | yq e ". | select($KINDS)" | tee -a /tmp/policies.yaml | kubectl apply -f -
           helm template workflows charts/workflows | yq e ". | select($KINDS)" | tee -a /tmp/policies.yaml | kubectl apply -f -
           helm template identity-mapper charts/identity-mapper | yq e ". | select($KINDS)" | tee -a /tmp/policies.yaml | kubectl apply -f -
           helm template events charts/events | yq e ". | select($KINDS)" | tee -a /tmp/policies.yaml | kubectl apply -f -
