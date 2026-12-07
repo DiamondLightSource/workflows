@@ -31,6 +31,46 @@ export const Basic: Story = {
   },
 };
 
+export const WithSearch: Story = {
+  args: {
+    selectedName: null,
+    setSelectedName: () => {},
+    showSearch: true,
+  },
+  parameters: {
+    apolloClient: {
+      mocks: [getTemplatesMock],
+    },
+  },
+};
+
+export const WithFilter: Story = {
+  args: {
+    selectedName: null,
+    setSelectedName: () => {},
+    showFilter: true,
+  },
+  parameters: {
+    apolloClient: {
+      mocks: [getTemplatesMock],
+    },
+  },
+};
+
+export const WithBoth: Story = {
+  args: {
+    selectedName: null,
+    setSelectedName: () => {},
+    showSearch: true,
+    showFilter: true,
+  },
+  parameters: {
+    apolloClient: {
+      mocks: [getTemplatesMock],
+    },
+  },
+};
+
 export const Loading: Story = {
   args: {
     selectedName: "name-2",
@@ -39,6 +79,37 @@ export const Loading: Story = {
   parameters: {
     apolloClient: {
       mocks: [{ ...getTemplatesMock, delay: Infinity }],
+    },
+  },
+};
+
+export const Error: Story = {
+  args: {
+    selectedName: "name-2",
+    setSelectedName: () => {},
+  },
+  parameters: {
+    apolloClient: {
+      mocks: [
+        {
+          ...getTemplatesMock,
+          result: {
+            errors: [{ name: "Error", message: "GraphQl query failed" }],
+          },
+        },
+      ],
+    },
+  },
+};
+
+export const NoDataReturned: Story = {
+  args: {
+    selectedName: "name-2",
+    setSelectedName: () => {},
+  },
+  parameters: {
+    apolloClient: {
+      mocks: [{ ...getTemplatesMock, result: { data: undefined } }],
     },
   },
 };
