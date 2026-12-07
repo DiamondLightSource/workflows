@@ -1,10 +1,11 @@
 import { useMutation, useQuery } from "@apollo/client/react";
 import { Progress, Visit } from "@diamondlightsource/sci-react-ui";
 import { WorkflowTemplateDetails as WorkflowTemplateDetailsBase } from "workflows-ui";
-import { Typography } from "@mui/material";
+import { Paper, Typography } from "@mui/material";
 import { workflowTemplateQuery } from "../../apollo/queries/workflowTemplate";
 import { submitWorkflowTemplateMutation } from "../../apollo/mutations/submitWorkflowTemplate";
 import { WorkflowSubmissionDetails } from "workflows-ui";
+import { Box } from "@mui/system";
 
 interface WorkflowTemplateDetailsApolloProps {
   templateName: string;
@@ -40,7 +41,11 @@ export function WorkflowTemplateDetails({
   }
 
   return loading ? (
-    <Progress />
+    <Paper sx={{ height: "100%", width: "100%", display: "flex" }}>
+      <Box margin="auto" minWidth="0">
+        <Progress size="large" />
+      </Box>
+    </Paper>
   ) : error ? (
     <Typography>Error! {error.message}</Typography>
   ) : !data?.workflowTemplate ? (
