@@ -97,6 +97,7 @@ vcluster:
             "/openbao-secret": "openbao/openbao-secret"
             "/auth-keys": "workflows/auth-keys"
             "/workflows-cluster-client": "workflows/workflows-cluster-client"
+            "/workflows-tokens-client": "auth-broker/workflows-tokens-client"
 
 ingress:
   secretName: letsencrypt-kubernetes-staging-workflows-diamond-ac-uk
