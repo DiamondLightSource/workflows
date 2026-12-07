@@ -26,7 +26,7 @@ export default function TemplateList({
         {cardPropsList.length === 0 ? (
           <Stack
             color={theme.vars?.palette.info.main}
-            marginTop={theme.spacing(2)}
+            margin={theme.spacing(2)}
             direction="row"
             justifyContent="center"
           >
