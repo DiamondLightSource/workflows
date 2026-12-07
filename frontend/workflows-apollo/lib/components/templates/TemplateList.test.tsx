@@ -1,69 +1,42 @@
 import ApolloTemplateList from "./TemplateList";
-import { templateListQuery } from "../../apollo/queries/TemplateListQuery";
 import { render, screen } from "@testing-library/react";
 import { MockedProvider } from "@apollo/client/testing/react";
 import {
   ThemeProvider,
   DiamondDSTheme,
 } from "@diamondlightsource/sci-react-ui";
-import { Component, ReactElement } from "react";
-
-const templatesData = [
-  {
-    __typename: "WorkflowTemplate",
-    name: "first-template",
-    maintainer: "m1",
-    title: "First",
-    description: "First mock template",
-  },
-  {
-    __typename: "WorkflowTemplate",
-    name: "second-template",
-    maintainer: "m2",
-    title: "Second",
-    description: "Second mock template",
-  },
-];
-
-const sucessfulQueryMock = [
-  {
-    request: {
-      query: templateListQuery,
-      variables: {},
-    },
-    result: {
-      data: {
-        workflowTemplates: { nodes: templatesData },
-      },
-    },
-  },
-];
+import { getTemplatesMock, templates } from "../../types/mocks";
+import userEvent from "@testing-library/user-event";
 
 it("Shows card on query", async () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
-      <MockedProvider mocks={sucessfulQueryMock}>
+      <MockedProvider mocks={[getTemplatesMock]}>
         <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
       </MockedProvider>
     </ThemeProvider>,
   );
 
-  for (const templateData of templatesData) {
-    expect(
-      await screen.findByText(templateData.name, { exact: false }),
-    ).toBeDefined();
-    expect(
-      await screen.findByText(templateData.maintainer, { exact: false }),
-    ).toBeDefined();
-    expect(await screen.findByText(templateData.title)).toBeDefined();
-    expect(await screen.findByText(templateData.description)).toBeDefined();
+  for (const scienceGroup of templates) {
+    for (const templateData of scienceGroup.templates) {
+      expect(
+        await screen.findByText(templateData.name, { exact: false }),
+      ).toBeDefined();
+      expect(
+        await screen.findAllByText(templateData.maintainer, { exact: false }),
+      ).not.toHaveLength(0);
+      expect(await screen.findByText(templateData.title)).toBeDefined();
+      expect(
+        await screen.findAllByText(templateData.description),
+      ).not.toHaveLength(0);
+    }
   }
 });
 
 it("Shows loading when fetching data", () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
-      <MockedProvider mocks={sucessfulQueryMock}>
+      <MockedProvider mocks={[getTemplatesMock]}>
         <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
       </MockedProvider>
     </ThemeProvider>,
@@ -72,89 +45,190 @@ it("Shows loading when fetching data", () => {
   expect(screen.getByRole("progressbar")).toBeDefined();
 });
 
-interface ErrorBoundaryTestProps {
-  children: ReactElement;
-}
-interface ErrorBoundaryTestState {
-  errorCaught: null | Error;
-}
-
-class ErrorBoundaryTest extends Component<
-  ErrorBoundaryTestProps,
-  ErrorBoundaryTestState
-> {
-  constructor(props: ErrorBoundaryTestProps) {
-    super(props);
-    this.state = { errorCaught: null };
-  }
-
-  static getDerivedStateFromError(error: Error) {
-    return { errorCaught: error };
-  }
-
-  render() {
-    if (this.state.errorCaught !== null) {
-      return (
-        <div>
-          <p> {this.state.errorCaught.name} </p>
-          <p> {this.state.errorCaught.message} </p>
-        </div>
-      );
-    }
-
-    return this.props.children;
-  }
-}
-
-const undefinedDataMock = [
-  {
-    request: {
-      query: templateListQuery,
-      variables: {},
-    },
-    result: {
-      data: undefined,
-    },
-  },
-];
-
 it("Errors on undefined data when not loading", async () => {
   render(
-    <ErrorBoundaryTest>
-      <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
-        <MockedProvider mocks={undefinedDataMock}>
-          <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
-        </MockedProvider>
-      </ThemeProvider>
-    </ErrorBoundaryTest>,
+    <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
+      <MockedProvider
+        mocks={[{ ...getTemplatesMock, result: { data: undefined } }]}
+      >
+        <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
+      </MockedProvider>
+    </ThemeProvider>,
   );
 
-  expect(await screen.findByText("UndefinedData")).toBeDefined();
+  expect(await screen.findByRole("alert")).toBeDefined();
 });
 
-const errorMock = [
-  {
-    request: {
-      query: templateListQuery,
-      variables: {},
-    },
-    result: {
-      errors: [new Error("GQL Error")],
-    },
-  },
-];
-
 it("Escalates error", async () => {
+  const message = "GraphQl query failed";
   render(
-    <ErrorBoundaryTest>
-      <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
-        <MockedProvider mocks={errorMock}>
-          <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
-        </MockedProvider>
-      </ThemeProvider>
-    </ErrorBoundaryTest>,
+    <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
+      <MockedProvider
+        mocks={[
+          { ...getTemplatesMock, result: { errors: [{ message: message }] } },
+        ]}
+      >
+        <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
+      </MockedProvider>
+    </ThemeProvider>,
   );
 
-  expect(await screen.findByText("CombinedGraphQLErrors")).toBeDefined();
-  expect(await screen.findByText("GQL Error")).toBeDefined();
+  expect(await screen.findByRole("alert")).toBeDefined();
+  expect(
+    await screen.findByText("CombinedGraphQLErrors", { exact: false }),
+  ).toBeDefined();
+  expect(await screen.findByText(message)).toBeDefined();
+});
+
+it("Doesnt filter or search when none are selected", async () => {
+  render(
+    <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
+      <MockedProvider mocks={[getTemplatesMock]}>
+        <ApolloTemplateList
+          selectedName={null}
+          setSelectedName={vi.fn()}
+          showFilter={true}
+          showSearch={true}
+        />
+      </MockedProvider>
+    </ThemeProvider>,
+  );
+
+  for (const scienceGroup of templates) {
+    for (const templateData of scienceGroup.templates) {
+      expect(
+        await screen.findByText(templateData.name, { exact: false }),
+      ).toBeDefined();
+      expect(
+        await screen.findAllByText(templateData.maintainer, { exact: false }),
+      ).not.toHaveLength(0);
+      expect(await screen.findByText(templateData.title)).toBeDefined();
+      expect(
+        await screen.findAllByText(templateData.description),
+      ).not.toHaveLength(0);
+    }
+  }
+});
+
+it("Shows all filtered", async () => {
+  render(
+    <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
+      <MockedProvider mocks={[getTemplatesMock]}>
+        <ApolloTemplateList
+          selectedName={null}
+          setSelectedName={vi.fn()}
+          showFilter={true}
+        />
+      </MockedProvider>
+    </ThemeProvider>,
+  );
+
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("combobox"));
+  await user.click(screen.getByRole("option", { name: "MX" }));
+
+  const MXTemplates = templates.filter(
+    (scienceGroup) => scienceGroup.scienceGroup === "MX",
+  )[0];
+  const imagingTemplates = templates.filter(
+    (scienceGroup) => scienceGroup.scienceGroup === "IMAGING",
+  )[0];
+
+  for (const templateData of MXTemplates.templates) {
+    expect(
+      await screen.findByText(templateData.name, { exact: false }),
+    ).toBeDefined();
+  }
+
+  for (const templateData of imagingTemplates.templates) {
+    expect(screen.queryByText(templateData.name, { exact: false })).toBeNull();
+  }
+});
+
+it("Allows multiple filters", async () => {
+  render(
+    <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
+      <MockedProvider mocks={[getTemplatesMock]}>
+        <ApolloTemplateList
+          selectedName={null}
+          setSelectedName={vi.fn()}
+          showFilter={true}
+        />
+      </MockedProvider>
+    </ThemeProvider>,
+  );
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("combobox"));
+  await user.click(screen.getByRole("option", { name: "MX" }));
+  await user.click(screen.getByRole("option", { name: "Crystallography" }));
+
+  const MXTemplates = templates.filter(
+    (scienceGroup) => scienceGroup.scienceGroup === "MX",
+  )[0];
+  const imagingTemplates = templates.filter(
+    (scienceGroup) => scienceGroup.scienceGroup === "IMAGING",
+  )[0];
+  const crystallographyTemplates = templates.filter(
+    (scienceGroup) => scienceGroup.scienceGroup === "MX",
+  )[0];
+
+  for (const templateData of MXTemplates.templates) {
+    expect(
+      await screen.findByText(templateData.name, { exact: false }),
+    ).toBeDefined();
+  }
+  for (const templateData of crystallographyTemplates.templates) {
+    expect(
+      await screen.findByText(templateData.name, { exact: false }),
+    ).toBeDefined();
+  }
+
+  for (const templateData of imagingTemplates.templates) {
+    expect(screen.queryByText(templateData.name, { exact: false })).toBeNull();
+  }
+});
+
+it("Searches", async () => {
+  render(
+    <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
+      <MockedProvider mocks={[getTemplatesMock]}>
+        <ApolloTemplateList
+          selectedName={null}
+          setSelectedName={vi.fn()}
+          showSearch={true}
+        />
+      </MockedProvider>
+    </ThemeProvider>,
+  );
+
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox"), "2");
+
+  expect(await screen.findByText("MX-2", { exact: false })).toBeDefined();
+  expect(await screen.findByText("imaging-2", { exact: false })).toBeDefined();
+  expect(screen.queryByText("MX-1", { exact: false })).toBeNull();
+});
+
+it("Combines filter and search", async () => {
+  render(
+    <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
+      <MockedProvider mocks={[getTemplatesMock]}>
+        <ApolloTemplateList
+          selectedName={null}
+          setSelectedName={vi.fn()}
+          showFilter={true}
+          showSearch={true}
+        />
+      </MockedProvider>
+    </ThemeProvider>,
+  );
+
+  const user = userEvent.setup();
+  await user.type(screen.getByRole("textbox"), "2");
+  await user.click(screen.getByRole("combobox"));
+  await user.click(screen.getByRole("option", { name: "MX" }));
+
+  expect(await screen.findByText("MX-2", { exact: false })).toBeDefined();
+  expect(screen.queryByText("imaging-2", { exact: false })).toBeNull();
+  expect(screen.queryByText("MX-1", { exact: false })).toBeNull();
 });
