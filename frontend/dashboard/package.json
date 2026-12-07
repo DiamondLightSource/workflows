@@ -14,8 +14,8 @@
     "keycloak-js": "^26.2.5",
     "msw": "^3.0.8",
     "react-router-dom": "^7.18.7",
-    "relay-workflows-lib": "^0.1.19",
-    "workflows-lib": "^0.1.15"
+    "relay-workflows-lib": "workspace:^",
+    "workflows-lib": "workspace:^"
   },
   "devDependencies": {
     "babel-plugin-relay": "21.0.1",
