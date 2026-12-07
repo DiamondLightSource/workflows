@@ -1,6 +1,6 @@
 import { Box, Typography, useTheme } from "@mui/material";
 import { useState } from "react";
-import { TemplateList } from "workflows-apollo";
+import { TemplateList, WorkflowTemplateDetails } from "workflows-apollo";
 
 export default function TemplateRoute() {
   const theme = useTheme();
@@ -10,25 +10,39 @@ export default function TemplateRoute() {
   >(null);
 
   return (
-    <Box sx={{ display: "flex", minHeight: 0 }}>
+    <Box sx={{ display: "flex", minHeight: 0, height: "100%" }}>
       <Box
+        paddingTop={theme.spacing(3)}
+        flexShrink="0"
         sx={{
           display: "flex",
           flexDirection: "column",
-          width: "320px",
+          width: "25vw",
           minHeight: 0,
           bgcolor: theme.vars?.palette.background.paper,
         }}
       >
-        <p>Filter placeholder</p>
         <TemplateList
           selectedName={selectedTemplateName}
           setSelectedName={setSelectedTemplateName}
+          showFilter
+          showSearch
         />
       </Box>
-      <Box>
-        <Typography>Data card placeholder</Typography>
-        <Typography>{selectedTemplateName} is currently selected</Typography>
+      <Box display="flex" width="100%">
+        {selectedTemplateName ? (
+          <WorkflowTemplateDetails templateName={selectedTemplateName} />
+        ) : (
+          <Typography
+            color={theme.vars?.palette.text.placeholder}
+            width="100%"
+            textAlign="center"
+            marginTop={theme.spacing(15)}
+            variant="h1"
+          >
+            No Template Selected
+          </Typography>
+        )}
       </Box>
     </Box>
   );
