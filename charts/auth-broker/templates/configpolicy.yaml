@@ -1,3 +1,4 @@
+{{- if eq .Values.cluster "argus" }}
 {{- $policyName := printf "%s-generator" .Values.authBrokerConfig.targetName -}}
 {{- $targetName := .Values.authBrokerConfig.targetName -}}
 {{- $targetNamespace := .Values.authBrokerConfig.targetNamespace | default .Release.Namespace -}}
@@ -96,3 +97,4 @@ spec:
             })
           ]
         )
+{{- end }}
