@@ -18,7 +18,7 @@ export default defineConfig({
     lib: {
       entry: resolve(import.meta.dirname, "lib/main.ts"),
       fileName: "workflows-apollo",
-      formats: ["es", "cjs"],
+      formats: ["es"],
     },
     rolldownOptions: {
       // Might need to add some extras to this

@@ -33,14 +33,32 @@ const routeObjects: NavRouteObject[] = [
   },
 ];
 
-const root = createRoot(document.getElementById("root") as Element);
+async function enableMocking() {
+  if (import.meta.env.VITE_ENABLE_MOCKING !== "true") {
+    return;
+  }
 
-root.render(
-  <WorkflowsApolloProvider>
-    <StrictMode>
-      <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
-        <WorkflowsRouterProvider routeObjects={routeObjects} />
-      </ThemeProvider>
-    </StrictMode>
-  </WorkflowsApolloProvider>,
-);
+  const { worker } = await import("./mocks/browser");
+
+  await worker.start({
+    onUnhandledRequest: "bypass",
+  });
+}
+
+async function startApp() {
+  await enableMocking();
+
+  const root = createRoot(document.getElementById("root") as Element);
+
+  root.render(
+    <WorkflowsApolloProvider>
+      <StrictMode>
+        <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
+          <WorkflowsRouterProvider routeObjects={routeObjects} />
+        </ThemeProvider>
+      </StrictMode>
+    </WorkflowsApolloProvider>,
+  );
+}
+
+void startApp();

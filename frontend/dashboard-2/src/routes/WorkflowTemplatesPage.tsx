@@ -1,5 +1,11 @@
-import { WorkflowTemplateDetails } from "workflows-apollo";
+import { Typography } from "@mui/material";
+import { WorkflowTemplatesList } from "workflows-apollo";
 
 export function WorkflowTemplatesPage() {
-  return <WorkflowTemplateDetails templateName={"conditional-steps"} />;
+  return (
+    <>
+      <Typography variant="h5">Templates page loaded</Typography>
+      <WorkflowTemplatesList />
+    </>
+  );
 }
