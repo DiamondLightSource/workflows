@@ -1,4 +1,5 @@
-import { ArrowForwardIos, GitHub } from "@mui/icons-material";
+import { GitHub } from "@mui/icons-material";
+import { ExternalLinkIcon } from "lucide-react";
 import {
   Button,
   ButtonProps,
@@ -45,7 +46,7 @@ const TextButtonContents = ({ label }: { label: string }) => {
     <Stack direction={"row"} spacing={1}>
       <GitHub sx={{ alignSelf: "center" }} />
       <Typography sx={{ paddingTop: 0.25 }}>{label}</Typography>
-      <ArrowForwardIos fontSize="inherit" sx={{ alignSelf: "center" }} />
+      <ExternalLinkIcon data-testid="ExternalLinkIcon" />
     </Stack>
   );
 };
