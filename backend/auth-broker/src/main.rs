@@ -16,8 +16,13 @@ use crate::{config::AuthBrokerConfig, state::AuthBrokerState};
 
 mod config;
 mod ext_authz;
+#[cfg(test)]
+mod fake_keycloak;
 mod health;
+mod impersonation;
 mod k8s;
+#[cfg(test)]
+mod mock_k8s;
 mod state;
 
 static CRYPTO_PROVIDER: OnceLock<()> = OnceLock::new();
@@ -25,13 +30,8 @@ static CRYPTO_PROVIDER: OnceLock<()> = OnceLock::new();
 #[derive(Parser, Debug)]
 #[command(author, version, about)]
 struct ServeArgs {
-    #[arg(
-        short,
-        long,
-        env = "WORKFLOWS_AUTH_BROKER_CONFIG",
-        default_value = "config.yaml"
-    )]
-    config: String,
+    #[command(flatten)]
+    config: AuthBrokerConfig,
 }
 
 #[derive(Debug, Parser)]
@@ -56,10 +56,8 @@ async fn main() -> auth_core::Result<()> {
 
     match args {
         Cli::Serve(args) => {
-            let config = AuthBrokerConfig::from_file(&args.config)
-                .map_err(|e| anyhow::anyhow!("failed to read config {}: {e:?}", args.config))?;
-            let port = config.common.port;
-            let state = AuthBrokerState::new(config)
+            let port = args.config.port;
+            let state = AuthBrokerState::new(args.config)
                 .await
                 .map_err(|e| anyhow::anyhow!("failed to initialise broker state: {e:?}"))?;
 

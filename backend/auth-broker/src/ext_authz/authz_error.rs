@@ -20,8 +20,14 @@ pub enum AuthzError {
     PodNotFound(String),
     #[error("pod uid mismatch: token says {expected}, k8s reports {actual}")]
     PodUidMismatch { expected: String, actual: String },
-    #[error("subject resolution failed: {0}")]
-    SubjectResolution(String),
+    #[error("pod has no uid: {0}")]
+    MissingPodUid(String),
+    #[error("workflow resolution failed: {0}")]
+    WorkflowResolution(String),
+    #[error("missing creator-fedid label: {0}")]
+    MissingFedid(String),
+    #[error("pod owner mismatch: {0}")]
+    OwnerMismatch(String),
     #[error("token validation failed: {0}")]
     TokenValidation(String),
 }
