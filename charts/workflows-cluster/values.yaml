@@ -151,6 +151,8 @@ vcluster:
                     selfHeal: true
   sync:
     toHost:
+      pods:
+        useSecretsForSATokens: true
       ingresses:
         enabled: true
     fromHost:
