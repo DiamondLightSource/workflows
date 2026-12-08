@@ -67,12 +67,6 @@ export interface Template {
   source?: TemplateSource;
 }
 
-export interface WorkflowQueryFilter {
-  creator?: string;
-  template?: string;
-  statuses?: WorkflowStatusBool;
-}
-
 export enum ScienceGroup {
   MX = "MX",
   Examples = "Examples",
@@ -87,14 +81,6 @@ export enum ScienceGroup {
 
 export interface WorkflowTemplatesFilter {
   scienceGroup?: ScienceGroup[];
-}
-
-export interface WorkflowStatusBool {
-  pending?: boolean;
-  running?: boolean;
-  succeeded?: boolean;
-  failed?: boolean;
-  error?: boolean;
 }
 
 export interface SubmissionSuccessMessage {
