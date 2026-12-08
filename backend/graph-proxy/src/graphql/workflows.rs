@@ -1,6 +1,9 @@
 use super::{Visit, VisitInput, CLIENT};
 use crate::{
-    graphql::{auth_guard::AuthGuard, filters::WorkflowFilter, subscription::get_auth_token},
+    graphql::{
+        auth_guard::AuthGuard, filters::WorkflowFilter, subscription::get_auth_token,
+        types::SortOrder,
+    },
     ArgoServerUrl, S3Bucket,
 };
 use argo_workflows_openapi::{
@@ -10,7 +13,7 @@ use argo_workflows_openapi::{
 };
 use async_graphql::{
     connection::{Connection, CursorType, Edge, EmptyFields, OpaqueCursor},
-    Context, Enum, Object, SimpleObject, Union, ID,
+    Context, Enum, InputObject, Object, SimpleObject, Union, ID,
 };
 use auth_core::validate_token::ValidatedAuthToken;
 use aws_sdk_s3::presigning::PresigningConfig;
@@ -562,6 +565,47 @@ impl TaskMap {
     }
 }
 
+/// Fields available for sorting workflows.
+#[derive(Debug, Enum, Copy, Clone, Eq, PartialEq)]
+#[allow(clippy::missing_docs_in_private_items)]
+enum WorkflowSortField {
+    /// Sort by workflow name.
+    Name,
+}
+
+/// Configuration for ordering workflows.
+#[derive(Debug, InputObject)]
+#[allow(clippy::missing_docs_in_private_items)]
+struct WorkflowOrderInput {
+    /// The workflow field used for sorting.
+    field: WorkflowSortField,
+
+    /// The sorting direction.
+    direction: SortOrder,
+}
+
+/// Sorts workflows by the requested field and direction.
+///
+/// Uses the workflow UID as a tie-breaker to ensure deterministic ordering
+/// when multiple workflows have the same name.
+fn sort_workflows(
+    workflows: &mut [IoArgoprojWorkflowV1alpha1Workflow],
+    order: &WorkflowOrderInput,
+) {
+    workflows.sort_by(|a, b| {
+        let comparison = match order.field {
+            WorkflowSortField::Name => a.metadata.name.cmp(&b.metadata.name),
+        };
+
+        let comparison = match order.direction {
+            SortOrder::Asc => comparison,
+            SortOrder::Desc => comparison.reverse(),
+        };
+
+        comparison.then_with(|| a.metadata.uid.cmp(&b.metadata.uid))
+    });
+}
+
 /// Queries related to [`Workflow`]s
 #[derive(Debug, Clone, Default)]
 pub struct WorkflowsQuery;
@@ -611,6 +655,7 @@ impl WorkflowsQuery {
         cursor: Option<String>,
         #[graphql(validator(minimum = 1, maximum = 30))] limit: Option<u32>,
         filter: Option<WorkflowFilter>,
+        order_by: Option<WorkflowOrderInput>,
     ) -> anyhow::Result<Connection<OpaqueCursor<usize>, Workflow, EmptyFields, EmptyFields>> {
         let mut url = ctx.data_unchecked::<ArgoServerUrl>().deref().to_owned();
         let auth_token = ctx.data_unchecked::<ValidatedAuthToken>().as_token();
@@ -631,11 +676,12 @@ impl WorkflowsQuery {
             0
         };
 
-        let has_client_side_filter = filter.as_ref().is_some_and(|filter| {
-            filter.has_parameter_filter()
-                || filter.has_annotation_filter()
-                || filter.has_client_side_submitted_time_filter()
-        });
+        let has_client_side_filter = order_by.is_some()
+            || filter.as_ref().is_some_and(|filter| {
+                filter.has_parameter_filter()
+                    || filter.has_annotation_filter()
+                    || filter.has_client_side_submitted_time_filter()
+            });
 
         if !has_client_side_filter {
             url.query_pairs_mut()
@@ -742,19 +788,17 @@ impl WorkflowsQuery {
 
             let next_argo_continue = workflows_response.metadata.continue_;
 
-            if let Some(filter) = &filter {
-                matching_workflows.extend(workflows_response.items.into_iter().filter(
-                    |workflow| {
-                        filter.matches_parameters(workflow)
-                            && filter.matches_annotations(workflow)
-                            && filter.matches_submitted_time(workflow)
-                    },
-                ));
-            }
+            matching_workflows.extend(workflows_response.items.into_iter().filter(|workflow| {
+                filter.as_ref().is_none_or(|filter| {
+                    filter.matches_parameters(workflow)
+                        && filter.matches_annotations(workflow)
+                        && filter.matches_submitted_time(workflow)
+                })
+            }));
 
             // We have enough matches to return the requested page and determine
             // whether another matching workflow exists.
-            if matching_workflows.len() >= required_matches {
+            if order_by.is_none() && matching_workflows.len() >= required_matches {
                 break;
             }
 
@@ -763,6 +807,10 @@ impl WorkflowsQuery {
             };
 
             argo_continue = Some(continue_token);
+        }
+
+        if let Some(order) = &order_by {
+            sort_workflows(&mut matching_workflows, order);
         }
 
         // An additional matching workflow after the requested page proves that
@@ -1018,6 +1066,119 @@ mod tests {
     use serde_json::json;
     use std::path::PathBuf;
     use url::Url;
+
+    #[test]
+    fn schema_exposes_workflow_sorting() {
+        let schema = root_schema_builder().finish();
+        let sdl = schema.sdl();
+
+        assert!(sdl.contains("enum WorkflowSortField"));
+        assert!(sdl.contains("input WorkflowOrderInput"));
+        assert!(sdl.contains("field: WorkflowSortField!"));
+        assert!(sdl.contains("direction: SortOrder!"));
+        assert!(sdl.contains("orderBy: WorkflowOrderInput"));
+    }
+
+    #[test]
+    fn workflows_sort_by_name_ascending() {
+        use super::{sort_workflows, WorkflowOrderInput, WorkflowSortField};
+        use crate::graphql::types::SortOrder;
+        use argo_workflows_openapi::IoArgoprojWorkflowV1alpha1WorkflowList;
+
+        let workflows_json = include_str!("../../test-assets/get-workflows.json");
+
+        let response: IoArgoprojWorkflowV1alpha1WorkflowList =
+            serde_json::from_str(workflows_json).unwrap();
+
+        let mut workflows = response.items;
+
+        let order = WorkflowOrderInput {
+            field: WorkflowSortField::Name,
+            direction: SortOrder::Asc,
+        };
+
+        sort_workflows(&mut workflows, &order);
+
+        let names: Vec<_> = workflows
+            .iter()
+            .map(|workflow| workflow.metadata.name.as_deref().unwrap())
+            .collect();
+
+        assert_eq!(
+            names,
+            vec!["numpy-benchmark-n6jsg", "numpy-benchmark-wdkwj"]
+        );
+    }
+
+    #[test]
+    fn workflows_sort_by_name_descending() {
+        use super::{sort_workflows, WorkflowOrderInput, WorkflowSortField};
+        use crate::graphql::types::SortOrder;
+        use argo_workflows_openapi::IoArgoprojWorkflowV1alpha1WorkflowList;
+
+        let workflows_json = include_str!("../../test-assets/get-workflows.json");
+
+        let response: IoArgoprojWorkflowV1alpha1WorkflowList =
+            serde_json::from_str(workflows_json).unwrap();
+
+        let mut workflows = response.items;
+
+        let order = WorkflowOrderInput {
+            field: WorkflowSortField::Name,
+            direction: SortOrder::Desc,
+        };
+
+        sort_workflows(&mut workflows, &order);
+
+        let names: Vec<_> = workflows
+            .iter()
+            .map(|workflow| workflow.metadata.name.as_deref().unwrap())
+            .collect();
+
+        assert_eq!(
+            names,
+            vec!["numpy-benchmark-wdkwj", "numpy-benchmark-n6jsg"]
+        );
+    }
+
+    #[test]
+    fn workflows_sort_by_name_uses_uid_tiebreaker() {
+        use super::{sort_workflows, WorkflowOrderInput, WorkflowSortField};
+        use crate::graphql::types::SortOrder;
+        use argo_workflows_openapi::IoArgoprojWorkflowV1alpha1WorkflowList;
+
+        let workflows_json = include_str!("../../test-assets/get-workflows.json");
+
+        let response: IoArgoprojWorkflowV1alpha1WorkflowList =
+            serde_json::from_str(workflows_json).unwrap();
+
+        let mut workflows = response.items;
+
+        // Give both workflows the same name.
+        for workflow in &mut workflows {
+            workflow.metadata.name = Some("same-name".to_string());
+        }
+
+        let order = WorkflowOrderInput {
+            field: WorkflowSortField::Name,
+            direction: SortOrder::Asc,
+        };
+
+        sort_workflows(&mut workflows, &order);
+
+        let uids: Vec<_> = workflows
+            .iter()
+            .map(|workflow| workflow.metadata.uid.as_deref().unwrap())
+            .collect();
+
+        assert_eq!(
+            uids,
+            vec![
+                "bed157b2-ecf2-4423-9945-8ecfa767a151",
+                "d77cecff-078b-4a55-9f06-4429570e7f4a",
+            ]
+        );
+    }
 
     fn test_token() -> ValidatedAuthToken {
         let token = Authorization::bearer("test-token").expect("token always valid");
@@ -1542,6 +1703,117 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn workflows_sorted_pagination() {
+        let visit = Visit {
+            proposal_code: "mg".to_string(),
+            proposal_number: 36964,
+            number: 1,
+        };
+
+        let mut server = mockito::Server::new_async().await;
+        let endpoint = format!("/api/v1/workflows/{visit}");
+
+        // First Argo page contains two workflows.
+        let first_page = server
+            .mock("GET", endpoint.as_str())
+            .match_query(mockito::Matcher::Exact(
+                "listOptions.limit=1000".to_string(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!("../../test-assets/get-workflows.json"))
+            .expect(2)
+            .create_async()
+            .await;
+
+        // Final Argo page contains no additional workflows.
+        let last_page = server
+            .mock("GET", endpoint.as_str())
+            .match_query(mockito::Matcher::Exact(
+                "listOptions.limit=1000&listOptions.continue=2".to_string(),
+            ))
+            .with_status(200)
+            .with_header("content-type", "application/json")
+            .with_body(include_str!(
+                "../../test-assets/get-workflows-last-page.json"
+            ))
+            .expect(2)
+            .create_async()
+            .await;
+
+        let schema = root_schema_builder()
+            .data(ArgoServerUrl(Url::parse(&server.url()).unwrap()))
+            .data(test_token())
+            .finish();
+
+        let query = |cursor: Option<&str>| {
+            let cursor_arg = cursor
+                .map(|cursor| format!(r#", cursor: "{cursor}""#))
+                .unwrap_or_default();
+
+            format!(
+                r#"
+            query {{
+                workflows(
+                    visit: {{
+                        proposalCode: "mg"
+                        proposalNumber: 36964
+                        number: 1
+                    }}
+                    limit: 1
+                    orderBy: {{ field: NAME, direction: ASC }}
+                    {cursor_arg}
+                ) {{
+                    nodes {{
+                        name
+                    }}
+                    pageInfo {{
+                        endCursor
+                        hasNextPage
+                    }}
+                }}
+            }}
+            "#
+            )
+        };
+
+        // First GraphQL page.
+        let first = schema.execute(query(None)).await.into_result().unwrap();
+
+        let first_data = first.data.into_json().unwrap();
+        assert_eq!(
+            first_data["workflows"]["nodes"][0]["name"],
+            "numpy-benchmark-n6jsg"
+        );
+
+        assert_eq!(first_data["workflows"]["pageInfo"]["hasNextPage"], true);
+
+        let cursor = first_data["workflows"]["pageInfo"]["endCursor"]
+            .as_str()
+            .unwrap();
+
+        // Second GraphQL page.
+        let second = schema
+            .execute(query(Some(cursor)))
+            .await
+            .into_result()
+            .unwrap();
+
+        let second_data = second.data.into_json().unwrap();
+
+        assert_eq!(
+            second_data["workflows"]["nodes"][0]["name"],
+            "numpy-benchmark-wdkwj"
+        );
+
+        assert_eq!(second_data["workflows"]["pageInfo"]["hasNextPage"], false);
+
+        // Verify both Argo pages were requested twice.
+        first_page.assert_async().await;
+        last_page.assert_async().await;
+    }
+
+    #[tokio::test]
     async fn multiple_succeeded_workflows_task_ids_query() {
         let workflow_names = ["numpy-benchmark-wdkwj", "numpy-benchmark-n6jsg"];
         let visit = Visit {
@@ -1650,46 +1922,58 @@ mod tests {
             proposal_number: 36964,
             number: 1,
         };
+
         let expected_default_limit = 10;
 
         let mut server = mockito::Server::new_async().await;
-        let mut multiple_workflows_response_file_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        multiple_workflows_response_file_path.push("test-assets");
-        multiple_workflows_response_file_path.push("get-workflows.json");
+
+        let mut response_file_path = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+
+        response_file_path.push("test-assets");
+        response_file_path.push("get-workflows.json");
 
         let workflows_endpoint = server
             .mock("GET", &format!("/api/v1/workflows/{visit}")[..])
-            .match_query(mockito::Matcher::AllOf(vec![mockito::Matcher::UrlEncoded(
+            .match_query(mockito::Matcher::UrlEncoded(
                 "listOptions.limit".to_string(),
                 expected_default_limit.to_string(),
-            )]))
+            ))
             .with_status(200)
             .with_header("content-type", "application/json")
-            .with_body_from_file(multiple_workflows_response_file_path)
+            .with_body_from_file(response_file_path)
             .create_async()
             .await;
 
         let argo_server_url = Url::parse(&server.url()).unwrap();
+
         let schema = root_schema_builder()
             .data(ArgoServerUrl(argo_server_url))
             .data(test_token())
             .finish();
+
         let query = format!(
             r#"
-            query {{
-                workflows(visit: {{proposalCode: "{}", proposalNumber: {}, number: {}}}) {{
-                    nodes {{
-                        name
-                    }}
+        query {{
+            workflows(
+                visit: {{
+                    proposalCode: "{}"
+                    proposalNumber: {}
+                    number: {}
+                }}
+            ) {{
+                nodes {{
+                    name
                 }}
             }}
+        }}
         "#,
             visit.proposal_code, visit.proposal_number, visit.number
         );
+
         schema.execute(query).await.into_result().unwrap();
+
         workflows_endpoint.assert_async().await;
     }
-
     #[tokio::test]
     async fn get_artifacts_of_succeeded_workflow_query() {
         let workflow_name = "numpy-benchmark-wdkwj";
