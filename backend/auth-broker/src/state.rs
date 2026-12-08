@@ -1,68 +1,40 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use chrono::{DateTime, Utc};
+use chrono::Utc;
 use dashmap::DashMap;
 use moka::future::Cache;
 use tokio::sync::Mutex;
 
-use auth_core::database::RefreshTokenInfo;
-use auth_core::oauth2::{RefreshToken, TokenResponse};
-use auth_core::oidc::{
-    DbConnection, HttpClient, OidcClient, SodiumPublicKey, create_db_connection,
-    create_oidc_client, decode_public_key, decode_secret_key, exchange_refresh_token,
-};
-use auth_core::openidconnect::{IssuerUrl, SubjectIdentifier};
-use auth_core::sodiumoxide::crypto::box_::SecretKey;
-
 use crate::config::AuthBrokerConfig;
+use crate::impersonation::{ImpersonatedToken, ImpersonationClient};
 use crate::k8s::{K8sApi, RealK8sApi};
 
 type Result<T> = auth_core::Result<T>;
 
 const TOKEN_GRACE_PERIOD_SECS: i64 = 30;
-const DEFAULT_TOKEN_EXPIRY_SECS: u64 = 60;
-const SUBJECT_CACHE_TTL_SECS: u64 = 300;
+const FEDID_CACHE_TTL_SECS: u64 = 300;
 const TOKEN_CACHE_TTL_SECS: u64 = 300;
 const TOKEN_CACHE_MAX_CAPACITY: u64 = 1000000;
-const SUBJECT_CACHE_MAX_CAPACITY: u64 = 1000000;
-
-#[derive(Clone)]
-struct CachedToken {
-    access_token: String,
-    expires_at: DateTime<Utc>,
-    refresh_token: String,
-    issuer: IssuerUrl,
-    subject: String,
-}
-
-impl RefreshTokenInfo for CachedToken {
-    fn refresh_token_secret(&self) -> &str {
-        &self.refresh_token
-    }
-    fn issuer(&self) -> &str {
-        self.issuer.as_str()
-    }
-    fn subject(&self) -> &str {
-        &self.subject
-    }
-}
+const FEDID_CACHE_MAX_CAPACITY: u64 = 1000000;
 
 pub struct AuthBrokerState {
-    http_client: HttpClient,
-    oidc_client: OidcClient,
-    database_connection: DbConnection,
     pub k8s: Arc<dyn K8sApi>,
-    public_key: SodiumPublicKey,
-    secret_key: SecretKey,
-    subject_cache: Cache<String, String>,
-    token_cache: Cache<String, CachedToken>,
-    refresh_locks: Arc<DashMap<String, Arc<Mutex<()>>>>,
+    impersonation_client: ImpersonationClient,
+    fedid_cache: Cache<String, String>,
+    token_cache: Cache<String, ImpersonatedToken>,
+    issue_locks: Arc<DashMap<String, Arc<Mutex<()>>>>,
 }
 
 impl AuthBrokerState {
     pub async fn new(config: AuthBrokerConfig) -> Result<Arc<Self>> {
-        let database_connection = create_db_connection(&config.common).await?;
+        let impersonation_client = ImpersonationClient::new(
+            &config.oidc_provider_url,
+            &config.client_id,
+            config.client_secret,
+            &config.scope,
+        )
+        .await?;
         let kube_client = kube::Client::try_default()
             .await
             .map_err(|err| anyhow::anyhow!("failed to create Kubernetes client: {err}"))?;
@@ -70,27 +42,21 @@ impl AuthBrokerState {
             kube_client,
             config.token_review_audience.clone(),
         ));
-        Self::with_k8s_and_db(config, k8s as Arc<dyn K8sApi>, database_connection).await
+        Ok(Self::with_k8s_and_client(k8s, impersonation_client))
     }
 
-    pub async fn with_k8s_and_db(
-        config: AuthBrokerConfig,
+    pub fn with_k8s_and_client(
         k8s: Arc<dyn K8sApi>,
-        database_connection: impl Into<DbConnection>,
-    ) -> Result<Arc<Self>> {
-        let (oidc_client, http_client) = create_oidc_client(&config.common).await?;
-        let public_key = decode_public_key(&config.common.encryption_public_key)?;
-        let secret_key = decode_secret_key(&config.encryption_private_key)?;
-        let database_connection = database_connection.into();
-
+        impersonation_client: ImpersonationClient,
+    ) -> Arc<Self> {
         let token_cache = Cache::builder()
             .time_to_live(Duration::from_secs(TOKEN_CACHE_TTL_SECS))
             .max_capacity(TOKEN_CACHE_MAX_CAPACITY)
             .build();
 
-        let refresh_locks: Arc<DashMap<String, Arc<Mutex<()>>>> = Arc::new(DashMap::new());
+        let issue_locks: Arc<DashMap<String, Arc<Mutex<()>>>> = Arc::new(DashMap::new());
 
-        let cleanup_locks = refresh_locks.clone();
+        let cleanup_locks = issue_locks.clone();
         let cleanup_cache = token_cache.clone();
         tokio::spawn(async move {
             loop {
@@ -107,24 +73,20 @@ impl AuthBrokerState {
             }
         });
 
-        Ok(Arc::new(Self {
-            http_client,
-            oidc_client,
-            database_connection,
+        Arc::new(Self {
             k8s,
-            public_key,
-            secret_key,
-            subject_cache: Cache::builder()
-                .time_to_live(Duration::from_secs(SUBJECT_CACHE_TTL_SECS))
-                .max_capacity(SUBJECT_CACHE_MAX_CAPACITY)
+            impersonation_client,
+            fedid_cache: Cache::builder()
+                .time_to_live(Duration::from_secs(FEDID_CACHE_TTL_SECS))
+                .max_capacity(FEDID_CACHE_MAX_CAPACITY)
                 .build(),
             token_cache,
-            refresh_locks,
-        }))
+            issue_locks,
+        })
     }
 
-    pub async fn get_or_refresh_token(&self, subject: &str) -> Result<String> {
-        if let Some(token) = self.token_cache.get(subject).await {
+    pub async fn get_or_issue_token(&self, fedid: &str) -> Result<String> {
+        if let Some(token) = self.token_cache.get(fedid).await {
             let grace = Utc::now() + chrono::Duration::seconds(TOKEN_GRACE_PERIOD_SECS);
             if token.expires_at > grace {
                 return Ok(token.access_token.clone());
@@ -132,87 +94,81 @@ impl AuthBrokerState {
         }
 
         let lock = self
-            .refresh_locks
-            .entry(subject.to_owned())
+            .issue_locks
+            .entry(fedid.to_owned())
             .or_insert_with(|| Arc::new(Mutex::new(())))
             .clone();
         let _guard = lock.lock().await;
 
-        if let Some(token) = self.token_cache.get(subject).await {
+        if let Some(token) = self.token_cache.get(fedid).await {
             let grace = Utc::now() + chrono::Duration::seconds(TOKEN_GRACE_PERIOD_SECS);
             if token.expires_at > grace {
                 return Ok(token.access_token.clone());
             }
         }
 
-        let subject_id = SubjectIdentifier::new(subject.to_string());
-        let stored = auth_core::database::read_token_from_database(
-            &self.database_connection,
-            &subject_id,
-            None,
-            &self.public_key,
-            &self.secret_key,
-        )
-        .await?;
+        let token = self.impersonation_client.issue(fedid).await?;
+        self.token_cache
+            .insert(fedid.to_string(), token.clone())
+            .await;
 
-        let refresh_token = RefreshToken::new(stored.refresh_token_secret.clone());
-        let token_response =
-            exchange_refresh_token(&self.oidc_client, &self.http_client, &refresh_token).await?;
+        Ok(token.access_token)
+    }
 
-        let access_token = token_response.access_token().secret().to_string();
-        let expires_in = token_response
-            .expires_in()
-            .unwrap_or_else(|| Duration::from_secs(DEFAULT_TOKEN_EXPIRY_SECS));
-        let expires_at = Utc::now()
-            + chrono::Duration::from_std(expires_in)
-                .map_err(|err| anyhow::anyhow!("token expiry duration out of range: {err}"))?;
+    pub async fn get_cached_fedid(&self, pod_key: &str) -> Option<String> {
+        self.fedid_cache.get(pod_key).await
+    }
 
-        let new_refresh_secret = token_response
-            .refresh_token()
-            .map(|rt| rt.secret().to_string())
-            .unwrap_or(stored.refresh_token_secret);
+    pub async fn set_cached_fedid(&self, pod_key: String, fedid: String) {
+        self.fedid_cache.insert(pod_key, fedid).await;
+    }
+}
 
-        let issuer = IssuerUrl::new(stored.issuer.clone())?;
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fake_keycloak::{FakeKeycloak, FakeResponse};
+    use crate::mock_k8s::MockK8sApi;
 
-        if token_response.refresh_token().is_some() {
-            let new_token_info = CachedToken {
-                access_token: String::new(),
-                expires_at: Utc::now(),
-                refresh_token: new_refresh_secret.clone(),
-                issuer: issuer.clone(),
-                subject: subject.to_string(),
-            };
-            auth_core::database::write_token_to_database(
-                &self.database_connection,
-                &new_token_info,
-                &self.public_key,
-            )
-            .await?;
+    async fn state_issuing_tokens_valid_for(
+        expires_in: u64,
+    ) -> (FakeKeycloak, Arc<AuthBrokerState>) {
+        let keycloak = FakeKeycloak::start(FakeResponse::Impersonated { expires_in }).await;
+        let state = AuthBrokerState::with_k8s_and_client(
+            Arc::new(MockK8sApi::with_creator_fedid()),
+            keycloak.impersonation_client().await,
+        );
+        (keycloak, state)
+    }
+
+    #[tokio::test]
+    async fn token_is_reused_until_near_expiry() {
+        let (keycloak, state) = state_issuing_tokens_valid_for(300).await;
+        let first = state.get_or_issue_token("abc12345").await.unwrap();
+        let second = state.get_or_issue_token("abc12345").await.unwrap();
+        assert_eq!(first, second);
+        assert_eq!(keycloak.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn token_is_reissued_within_grace_period() {
+        let (keycloak, state) = state_issuing_tokens_valid_for(10).await;
+        state.get_or_issue_token("abc12345").await.unwrap();
+        state.get_or_issue_token("abc12345").await.unwrap();
+        assert_eq!(keycloak.requests().len(), 2);
+    }
+
+    #[tokio::test]
+    async fn tokens_are_cached_per_fedid() {
+        let (keycloak, state) = state_issuing_tokens_valid_for(300).await;
+        for fedid in ["abc12345", "xyz99999", "abc12345", "xyz99999"] {
+            state.get_or_issue_token(fedid).await.unwrap();
         }
-
-        let cached = CachedToken {
-            access_token: access_token.clone(),
-            expires_at,
-            refresh_token: new_refresh_secret,
-            issuer,
-            subject: subject.to_string(),
-        };
-
-        self.token_cache.insert(subject.to_string(), cached).await;
-
-        Ok(access_token)
-    }
-
-    pub async fn get_cached_subject(&self, pod_key: &str) -> Option<String> {
-        self.subject_cache.get(pod_key).await
-    }
-
-    pub async fn set_cached_subject(&self, pod_key: String, subject: String) {
-        self.subject_cache.insert(pod_key, subject).await;
-    }
-
-    pub async fn check_database(&self) -> auth_core::Result<()> {
-        self.database_connection.ping().await?;
-        Ok(())
+        let requested: Vec<String> = keycloak
+            .requests()
+            .iter()
+            .map(|request| request.form["impersonate-fedid"].clone())
+            .collect();
+        assert_eq!(requested, ["abc12345", "xyz99999"]);
     }
 }
