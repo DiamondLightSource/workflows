@@ -18,7 +18,7 @@ interface TemplateListProps {
   showFilter?: boolean;
 }
 
-export default function ApolloTemplateList({
+export default function TemplateList({
   selectedName,
   setSelectedName,
   showSearch,
