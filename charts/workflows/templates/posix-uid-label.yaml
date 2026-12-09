@@ -22,13 +22,18 @@ spec:
         {{- else }}
         variables.posixUidExtra
         {{- end }}
+    - name: fedid
+      expression: request.userInfo.?extra[?'workflows.diamond.ac.uk/fedid'][?0].orValue('')
   mutations:
     - patchType: ApplyConfiguration
       applyConfiguration:
         expression: >-
           Object{
             metadata: Object.metadata{
-              labels: {'workflows.diamond.ac.uk/creator-posix-uid': variables.posixUid}
+              labels: {
+                'workflows.diamond.ac.uk/creator-posix-uid': variables.posixUid,
+                'workflows.diamond.ac.uk/creator-fedid': variables.fedid
+              }
             }
           }
   reinvocationPolicy: IfNeeded
