@@ -646,7 +646,16 @@ impl WorkflowsQuery {
         get_workflow_from_argo_api(ctx, visit_input, workflow_name, Some(workflow_uid)).await
     }
 
-    /// Find all workflows available for a given visit
+    /// Find all workflows available for a given visit.
+    ///
+    /// When `order_by` is not provided, workflows are returned without
+    /// any explicit sorting, so their order is not guaranteed to remain
+    /// stable between requests.
+    ///
+    /// When `order_by` is provided, workflows are sorted by the requested
+    /// field and direction, with workflow UID used as a deterministic
+    /// tie-breaker.
+
     #[instrument(name = "graph_proxy_workflows", skip(self, ctx))]
     async fn workflows(
         &self,
@@ -1158,6 +1167,9 @@ mod tests {
         for workflow in &mut workflows {
             workflow.metadata.name = Some("same-name".to_string());
         }
+
+        // Reverse the initial order to ensure the UID tie-breaker is tested.
+        workflows.reverse();
 
         let order = WorkflowOrderInput {
             field: WorkflowSortField::Name,
