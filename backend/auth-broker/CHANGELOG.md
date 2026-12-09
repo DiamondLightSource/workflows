@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/DiamondLightSource/workflows/compare/auth-broker@v0.1.2...auth-broker@v0.2.0) (2026-12-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* auth-broker uses token exchange with impersonation
+
+### Features
+
+* auth-broker uses token exchange with impersonation ([bff758e](https://github.com/DiamondLightSource/workflows/commit/bff758e963a6d8beca6daf1c5a08c9350e1ce22f))
+
 ## [0.1.2](https://github.com/DiamondLightSource/workflows/compare/auth-broker@v0.1.1...auth-broker@v0.1.2) (2026-12-04)
 
 
