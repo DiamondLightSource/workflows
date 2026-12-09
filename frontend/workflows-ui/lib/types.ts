@@ -35,19 +35,20 @@ export interface TaskNode extends Task {
   children?: TaskNode[];
 }
 
-export type WorkflowStatus =
-  | "Unknown"
-  | "WorkflowPendingStatus"
-  | "WorkflowRunningStatus"
-  | "WorkflowSucceededStatus"
-  | "WorkflowFailedStatus"
-  | "WorkflowErroredStatus";
+export enum WorkflowStatusKind {
+  Pending = "PENDING",
+  Running = "RUNNING",
+  Succeeded = "SUCCEEDED",
+  Failed = "FAILED",
+  Error = "ERROR",
+  Unknown = "UNKNOWN",
+}
 
 export interface Workflow {
   name: string;
   id: string;
   instrumentSession: Visit;
-  status: WorkflowStatus;
+  status: WorkflowStatusKind;
   creator: string;
   submittedTime?: string;
 }
