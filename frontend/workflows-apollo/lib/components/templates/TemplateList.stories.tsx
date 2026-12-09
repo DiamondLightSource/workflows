@@ -1,10 +1,10 @@
 import { getTemplatesMock } from "../../types/mocks";
-import ApolloTemplateList from "./TemplateList";
+import TemplateList from "./TemplateList";
 import { Meta, StoryObj } from "@storybook/react";
 
-const meta: Meta<typeof ApolloTemplateList> = {
+const meta: Meta<typeof TemplateList> = {
   title: "ApolloTemplateList",
-  component: ApolloTemplateList,
+  component: TemplateList,
   tags: ["autodocs"],
   parameters: {
     docs: {
@@ -15,7 +15,7 @@ const meta: Meta<typeof ApolloTemplateList> = {
   },
 };
 
-type Story = StoryObj<typeof ApolloTemplateList>;
+type Story = StoryObj<typeof TemplateList>;
 
 export default meta;
 

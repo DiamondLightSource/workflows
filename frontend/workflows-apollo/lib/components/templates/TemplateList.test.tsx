@@ -1,4 +1,4 @@
-import ApolloTemplateList from "./TemplateList";
+import TemplateList from "./TemplateList";
 import { render, screen } from "@testing-library/react";
 import { MockedProvider } from "@apollo/client/testing/react";
 import {
@@ -12,7 +12,7 @@ it("Shows card on query", async () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
       <MockedProvider mocks={[getTemplatesMock]}>
-        <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
+        <TemplateList selectedName={null} setSelectedName={vi.fn()} />
       </MockedProvider>
     </ThemeProvider>,
   );
@@ -37,7 +37,7 @@ it("Shows loading when fetching data", () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
       <MockedProvider mocks={[getTemplatesMock]}>
-        <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
+        <TemplateList selectedName={null} setSelectedName={vi.fn()} />
       </MockedProvider>
     </ThemeProvider>,
   );
@@ -51,7 +51,7 @@ it("Errors on undefined data when not loading", async () => {
       <MockedProvider
         mocks={[{ ...getTemplatesMock, result: { data: undefined } }]}
       >
-        <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
+        <TemplateList selectedName={null} setSelectedName={vi.fn()} />
       </MockedProvider>
     </ThemeProvider>,
   );
@@ -68,7 +68,7 @@ it("Escalates error", async () => {
           { ...getTemplatesMock, result: { errors: [{ message: message }] } },
         ]}
       >
-        <ApolloTemplateList selectedName={null} setSelectedName={vi.fn()} />
+        <TemplateList selectedName={null} setSelectedName={vi.fn()} />
       </MockedProvider>
     </ThemeProvider>,
   );
@@ -84,7 +84,7 @@ it("Doesnt filter or search when none are selected", async () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
       <MockedProvider mocks={[getTemplatesMock]}>
-        <ApolloTemplateList
+        <TemplateList
           selectedName={null}
           setSelectedName={vi.fn()}
           showFilter={true}
@@ -114,7 +114,7 @@ it("Shows all filtered", async () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
       <MockedProvider mocks={[getTemplatesMock]}>
-        <ApolloTemplateList
+        <TemplateList
           selectedName={null}
           setSelectedName={vi.fn()}
           showFilter={true}
@@ -149,7 +149,7 @@ it("Allows multiple filters", async () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
       <MockedProvider mocks={[getTemplatesMock]}>
-        <ApolloTemplateList
+        <TemplateList
           selectedName={null}
           setSelectedName={vi.fn()}
           showFilter={true}
@@ -192,7 +192,7 @@ it("Searches", async () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
       <MockedProvider mocks={[getTemplatesMock]}>
-        <ApolloTemplateList
+        <TemplateList
           selectedName={null}
           setSelectedName={vi.fn()}
           showSearch={true}
@@ -213,7 +213,7 @@ it("Combines filter and search", async () => {
   render(
     <ThemeProvider theme={DiamondDSTheme} defaultMode="light">
       <MockedProvider mocks={[getTemplatesMock]}>
-        <ApolloTemplateList
+        <TemplateList
           selectedName={null}
           setSelectedName={vi.fn()}
           showFilter={true}
