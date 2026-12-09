@@ -1,35 +1,35 @@
-import { WorkflowStatus } from "../../types";
+import { WorkflowStatusKind } from "../../types";
 import { render, screen } from "@testing-library/react";
 import StatusBadge from "./StatusBadge";
 
 const statusMapping: {
-  status: WorkflowStatus;
+  status: WorkflowStatusKind;
   iconClass: string;
   text: string;
 }[] = [
   {
-    status: "Unknown",
+    status: WorkflowStatusKind.Unknown,
     iconClass: "lucide-circle-question-mark",
     text: "Unknown",
   },
   {
-    status: "WorkflowPendingStatus",
+    status: WorkflowStatusKind.Pending,
     iconClass: "lucide-clock-fading",
     text: "Pending",
   },
   {
-    status: "WorkflowRunningStatus",
+    status: WorkflowStatusKind.Running,
     iconClass: "lucide-loader-circle",
     text: "Running",
   },
   {
-    status: "WorkflowSucceededStatus",
+    status: WorkflowStatusKind.Succeeded,
     iconClass: "lucide-check",
     text: "Success",
   },
-  { status: "WorkflowFailedStatus", iconClass: "lucide-x", text: "Failed" },
+  { status: WorkflowStatusKind.Failed, iconClass: "lucide-x", text: "Failed" },
   {
-    status: "WorkflowErroredStatus",
+    status: WorkflowStatusKind.Error,
     iconClass: "lucide-triangle-exclamation-point",
     text: "Error",
   },

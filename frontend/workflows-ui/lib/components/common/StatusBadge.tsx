@@ -1,5 +1,5 @@
 import { Chip, ChipProps, Tooltip } from "@mui/material";
-import { WorkflowStatus } from "../../types";
+import { WorkflowStatusKind } from "../../types";
 import {
   Check,
   CircleQuestionMark,
@@ -8,64 +8,69 @@ import {
   TriangleExclamationPoint,
   X,
 } from "lucide-react";
+import { ReactElement } from "react";
 
 interface StatusBadgeProps {
-  status: WorkflowStatus;
+  status: WorkflowStatusKind;
   text?: boolean;
 }
 
-export default function StatusBadge({ status, text }: StatusBadgeProps) {
-  let icon;
-  let badgeText;
-  let colour: "info" | "success" | "warning" | "error";
+const statusConfigMap: {
+  [id in WorkflowStatusKind]: {
+    label: string;
+    icon: ReactElement;
+    colour: "info" | "success" | "warning" | "error";
+  };
+} = {
+  [WorkflowStatusKind.Pending]: {
+    label: "Pending",
+    icon: <ClockFading />,
+    colour: "info",
+  },
+  [WorkflowStatusKind.Running]: {
+    label: "Running",
+    icon: <LoaderCircle />,
+    colour: "success",
+  },
+  [WorkflowStatusKind.Succeeded]: {
+    label: "Success",
+    icon: <Check />,
+    colour: "success",
+  },
+  [WorkflowStatusKind.Failed]: {
+    label: "Failed",
+    icon: <X />,
+    colour: "error",
+  },
+  [WorkflowStatusKind.Error]: {
+    label: "Error",
+    icon: <TriangleExclamationPoint />,
+    colour: "error",
+  },
+  [WorkflowStatusKind.Unknown]: {
+    label: "Unknown",
+    icon: <CircleQuestionMark />,
+    colour: "warning",
+  },
+};
 
-  switch (status) {
-    case "WorkflowPendingStatus":
-      badgeText = "Pending";
-      colour = "info";
-      icon = <ClockFading />;
-      break;
-    case "WorkflowRunningStatus":
-      badgeText = "Running";
-      colour = "info";
-      icon = <LoaderCircle />;
-      break;
-    case "WorkflowSucceededStatus":
-      badgeText = "Success";
-      colour = "success";
-      icon = <Check />;
-      break;
-    case "WorkflowFailedStatus":
-      badgeText = "Failed";
-      colour = "error";
-      icon = <X />;
-      break;
-    case "WorkflowErroredStatus":
-      badgeText = "Error";
-      colour = "error";
-      icon = <TriangleExclamationPoint />;
-      break;
-    default:
-      badgeText = "Unknown";
-      colour = "warning";
-      icon = <CircleQuestionMark />;
-      break;
-  }
+export default function StatusBadge({ status, text }: StatusBadgeProps) {
+  const statusConfig = statusConfigMap[status];
 
   const chipProps: ChipProps = {
-    "aria-label": badgeText,
-    icon: icon,
-    color: colour,
+    "aria-label": statusConfig.label,
+    icon: statusConfig.icon,
+    color: statusConfig.colour,
     variant: "outlined",
   };
 
   return text ? (
-    <Chip {...chipProps} label={badgeText} />
+    <Chip {...chipProps} label={statusConfig.label} />
   ) : (
     // Fixing chip styling when it only contains an icon:
     // https://github.com/mui/material-ui/issues/43026#issuecomment-2688826230
     // Technically not recommended by MUI
-    <Tooltip title={badgeText}>
+    <Tooltip title={statusConfig.label}>
       <Chip
         {...chipProps}
         sx={{ "& .MuiChip-label:empty": { paddingLeft: 0 } }}
