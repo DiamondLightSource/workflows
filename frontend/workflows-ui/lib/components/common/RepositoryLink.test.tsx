@@ -105,7 +105,7 @@ describe("RepositoryLink", () => {
       render(<RepositoryLink repository={repoUrl} variant="full" />);
 
       expect(screen.getByTestId("GitHubIcon")).toBeInTheDocument();
-      expect(screen.getByTestId("ArrowForwardIosIcon")).toBeInTheDocument();
+      expect(screen.getByTestId("ExternalLinkIcon")).toBeInTheDocument();
     });
 
     it("shows the label even on a small screen", () => {
@@ -122,9 +122,7 @@ describe("RepositoryLink", () => {
 
       expect(screen.getByTestId("GitHubIcon")).toBeInTheDocument();
       expect(screen.queryByText("Template repository")).not.toBeInTheDocument();
-      expect(
-        screen.queryByTestId("ArrowForwardIosIcon"),
-      ).not.toBeInTheDocument();
+      expect(screen.queryByTestId("ExternalLinkIcon")).not.toBeInTheDocument();
     });
 
     it("shows the icon even on a large screen", () => {
