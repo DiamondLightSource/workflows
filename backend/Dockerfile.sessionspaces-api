@@ -1,47 +1,24 @@
-FROM docker.io/library/rust:1.100.1-bookworm AS build
+FROM docker.io/library/rust:1.100.1-bookworm AS chef
+
+RUN cargo install cargo-chef@0.1.78 cargo-auditable@0.7.8 --locked
 
 WORKDIR /app
 
-RUN cargo install cargo-auditable
-
-COPY argo-workflows-openapi/Cargo.toml argo-workflows-openapi/Cargo.toml
-COPY graph-proxy/Cargo.toml graph-proxy/
-COPY sessionspaces-controller/Cargo.toml sessionspaces-controller/
-COPY auth-gateway/Cargo.toml auth-gateway/
-COPY auth-core/Cargo.toml auth-core/
-COPY auth-core/migration/Cargo.toml auth-core/migration/
-COPY auth-broker/Cargo.toml auth-broker/
-COPY telemetry/build.rs telemetry/build.rs
-COPY telemetry/Cargo.toml telemetry/Cargo.toml
-COPY Cargo.toml Cargo.lock ./
-
-RUN mkdir -p argo-workflows-openapi/src \
-  && touch argo-workflows-openapi/src/lib.rs \
-  && mkdir -p graph-proxy/src \
-  && echo "fn main() {}" > graph-proxy/src/main.rs \
-  && mkdir -p sessionspaces-controller/src/bin \
-  && touch sessionspaces-controller/src/lib.rs \
-  && echo "fn main() {}" > sessionspaces-controller/src/bin/webhook.rs \
-  && echo "fn main() {}" > sessionspaces-controller/src/bin/api.rs \
-  && mkdir -p auth-gateway/src \
-  && echo "fn main() {}" > auth-gateway/src/main.rs \
-  && mkdir -p auth-broker/src \
-  && echo "fn main() {}" > auth-broker/src/main.rs \
-  && mkdir -p auth-core/src \
-  && touch auth-core/src/lib.rs \
-  && echo "fn main() {}" > auth-core/src/main.rs \
-  && mkdir -p auth-core/migration/src \
-  && touch auth-core/migration/src/lib.rs \
-  && mkdir -p telemetry/src \
-  && echo "fn prebuild() {}" > telemetry/src/lib.rs
-
-RUN touch --date @0 sessionspaces-controller/src/lib.rs sessionspaces-controller/src/bin/api.rs \
-  && cargo build --release --package sessionspaces-controller --no-default-features --features api --bin api
+FROM chef AS planner
 
 COPY . .
 
-RUN touch sessionspaces-controller/src/lib.rs sessionspaces-controller/src/bin/api.rs \
-  && cargo auditable build --release --package sessionspaces-controller --no-default-features --features api --bin api
+RUN cargo chef prepare --recipe-path recipe.json
+
+FROM chef AS build
+
+COPY --from=planner /app/recipe.json recipe.json
+
+RUN cargo chef cook --release --package sessionspaces-controller --no-default-features --features api --bin api --recipe-path recipe.json
+
+COPY . .
+
+RUN cargo auditable build --release --package sessionspaces-controller --no-default-features --features api --bin api
 
 FROM gcr.io/distroless/cc-debian12@sha256:e5d81ddde149641e2a9ba55be4545bc125c67de07508b03ba4c22e6eb0ded5aa AS deploy
 
