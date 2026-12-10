@@ -1,0 +1,252 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: protect-workflow-identity
+spec:
+  steps:
+    - name: create-workflows-and-pods
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: labelled
+                labels:
+                  workflows.diamond.ac.uk/creator: user-sub
+                  workflows.argoproj.io/creator: user-sub
+              spec: {}
+            outputs:
+              - name: workflow
+                value: (@)
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: unlabelled
+              spec: {}
+        - apply:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: workflow-pod
+                labels:
+                  workflows.argoproj.io/workflow: labelled
+                ownerReferences:
+                  - apiVersion: argoproj.io/v1alpha1
+                    kind: Workflow
+                    name: labelled
+                    uid: ($workflow.metadata.uid)
+                    controller: true
+                    blockOwnerDeletion: true
+              spec:
+                restartPolicy: Never
+                terminationGracePeriodSeconds: 1
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+        - apply:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: other-pod
+                ownerReferences:
+                  - apiVersion: argoproj.io/v1alpha1
+                    kind: Workflow
+                    name: labelled
+                    uid: ($workflow.metadata.uid)
+              spec:
+                restartPolicy: Never
+                terminationGracePeriodSeconds: 1
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+
+    - name: changing-creator-labels-is-denied
+      try:
+        - script:
+            content: kubectl label --overwrite -n $NAMESPACE workflow labelled workflows.diamond.ac.uk/creator-fedid=xyz98765
+            check:
+              ($error != null): true
+              "(contains($stderr, 'workflow labels are immutable: workflows.diamond.ac.uk/creator-fedid'))": true
+        - script:
+            content: kubectl label --overwrite -n $NAMESPACE workflow labelled workflows.diamond.ac.uk/creator-posix-uid=0
+            check:
+              ($error != null): true
+              "(contains($stderr, 'workflow labels are immutable: workflows.diamond.ac.uk/creator-posix-uid'))": true
+        - script:
+            content: kubectl label --overwrite -n $NAMESPACE workflow labelled workflows.diamond.ac.uk/creator=other-sub
+            check:
+              ($error != null): true
+              "(contains($stderr, 'workflow labels are immutable: workflows.diamond.ac.uk/creator'))": true
+        - script:
+            content: kubectl label --overwrite -n $NAMESPACE workflow labelled workflows.argoproj.io/creator=other-sub
+            check:
+              ($error != null): true
+              "(contains($stderr, 'workflow labels are immutable: workflows.argoproj.io/creator'))": true
+
+    - name: removing-creator-label-is-denied
+      try:
+        - script:
+            content: kubectl label -n $NAMESPACE workflow labelled workflows.diamond.ac.uk/creator-fedid-
+            check:
+              ($error != null): true
+              "(contains($stderr, 'workflow labels are immutable: workflows.diamond.ac.uk/creator-fedid'))": true
+
+    - name: adding-creator-label-is-denied
+      try:
+        - script:
+            content: kubectl label -n $NAMESPACE workflow unlabelled workflows.diamond.ac.uk/creator=other-sub
+            check:
+              ($error != null): true
+              "(contains($stderr, 'workflow labels are immutable: workflows.diamond.ac.uk/creator'))": true
+
+    - name: other-workflow-updates-are-allowed
+      try:
+        - patch:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: labelled
+                labels:
+                  workflows.argoproj.io/phase: Running
+                annotations:
+                  example.com/note: updated
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: labelled
+                labels:
+                  workflows.argoproj.io/phase: Running
+                  workflows.diamond.ac.uk/creator: user-sub
+
+    - name: changing-pod-workflow-label-is-denied
+      try:
+        - script:
+            content: kubectl label --overwrite -n $NAMESPACE pod workflow-pod workflows.argoproj.io/workflow=unlabelled
+            check:
+              ($error != null): true
+              (contains($stderr, 'pod label workflows.argoproj.io/workflow is immutable')): true
+        - script:
+            content: kubectl label -n $NAMESPACE pod workflow-pod workflows.argoproj.io/workflow-
+            check:
+              ($error != null): true
+              (contains($stderr, 'pod label workflows.argoproj.io/workflow is immutable')): true
+
+    - name: changing-pod-owner-is-denied
+      try:
+        - script:
+            content: >-
+              kubectl patch -n $NAMESPACE pod workflow-pod --type=json
+              -p '[{"op": "replace", "path": "/metadata/ownerReferences/0/name", "value": "unlabelled"}]'
+            check:
+              ($error != null): true
+              (contains($stderr, 'workflow pod ownerReferences may not be modified or added')): true
+        - script:
+            content: >-
+              kubectl patch -n $NAMESPACE pod workflow-pod --type=json
+              -p '[{"op": "replace", "path": "/metadata/ownerReferences/0/uid",
+              "value": "00000000-0000-0000-0000-000000000000"}]'
+            check:
+              ($error != null): true
+              (contains($stderr, 'workflow pod ownerReferences may not be modified or added')): true
+        - script:
+            content: >-
+              kubectl patch -n $NAMESPACE pod workflow-pod --type=json
+              -p '[{"op": "add", "path": "/metadata/ownerReferences/-", "value":
+              {"apiVersion": "argoproj.io/v1alpha1", "kind": "Workflow", "name": "unlabelled",
+              "uid": "00000000-0000-0000-0000-000000000000"}}]'
+            check:
+              ($error != null): true
+              (contains($stderr, 'workflow pod ownerReferences may not be modified or added')): true
+
+    - name: controller-pod-updates-are-allowed
+      try:
+        - patch:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: workflow-pod
+                labels:
+                  workflows.argoproj.io/completed: "true"
+                annotations:
+                  workflows.argoproj.io/outputs: '{"exitCode":"0"}'
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: workflow-pod
+                labels:
+                  workflows.argoproj.io/completed: "true"
+                  workflows.argoproj.io/workflow: labelled
+
+    - name: pods-without-workflow-label-are-not-checked
+      try:
+        - script:
+            content: |
+              uid=$(kubectl get -n $NAMESPACE workflow unlabelled -o jsonpath='{.metadata.uid}')
+              kubectl patch -n $NAMESPACE pod other-pod --type=json -p "[{\"op\": \"add\",
+                \"path\": \"/metadata/ownerReferences/-\", \"value\": {\"apiVersion\": \"argoproj.io/v1alpha1\",
+                \"kind\": \"Workflow\", \"name\": \"unlabelled\", \"uid\": \"$uid\"}}]"
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: other-pod
+                (ownerReferences[?name == 'unlabelled'] | length(@)): 1
+
+    - name: orphan-delete-releases-workflow-pods
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: orphaned
+              spec: {}
+            outputs:
+              - name: orphaned
+                value: (@)
+        - apply:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: orphaned-pod
+                labels:
+                  workflows.argoproj.io/workflow: orphaned
+                ownerReferences:
+                  - apiVersion: argoproj.io/v1alpha1
+                    kind: Workflow
+                    name: orphaned
+                    uid: ($orphaned.metadata.uid)
+                    controller: true
+                    blockOwnerDeletion: true
+              spec:
+                restartPolicy: Never
+                terminationGracePeriodSeconds: 1
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+        - delete:
+            deletionPropagationPolicy: Orphan
+            ref:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              name: orphaned
+        - assert:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: orphaned-pod
+                (ownerReferences == null): true
