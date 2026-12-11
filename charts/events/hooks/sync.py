@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 # `prepareService.enabled` value.
 USE_PREPARE_SERVICE = os.environ.get("PREPARE_SERVICE_ENABLED", "") == "true"
 PREPARE_SERVICE_URL = os.environ.get("PREPARE_SERVICE_URL", "")
+PREPARE_SERVICE_CALLER_TOKEN_SECRET = os.environ.get("PREPARE_SERVICE_CALLER_TOKEN_SECRET", "")
 
 '''
 The body of the POST request to /sync
@@ -258,6 +259,12 @@ class Controller(BaseHTTPRequestHandler):
               # /prepare may block until the namespace is Ready (up to 120 s).
               "timeout": 150,
               "payload": payload,
+              "secureHeaders": [{
+                "name": "X-Prepare-And-Submit-Token",
+                "valueFrom": {
+                  "secretKeyRef": {"name": PREPARE_SERVICE_CALLER_TOKEN_SECRET, "key": "token"}
+                },
+              }],
             },
           },
           "policy": {"status": {"allow": [200]}},
@@ -368,4 +375,5 @@ class Controller(BaseHTTPRequestHandler):
       }
       self.wfile.write(json.dumps(error_msg).encode("utf-8"))
 
-HTTPServer(("", 80), Controller).serve_forever()
+if __name__ == "__main__":
+  HTTPServer(("", 80), Controller).serve_forever()
