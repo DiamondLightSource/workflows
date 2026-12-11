@@ -45,14 +45,11 @@ metadata:
 spec:
   eventName: i15-1-gda-message
   workflow:
-    template: visr-reconstruction
+    template: echo-input
     filters:
       - path: status
         values:
           - STARTED
     parameters:
-      - name: input-file-name
+      - name: input
         path: filePath
-      - name: data-collection-dir
-        path: visitDirectory
-        default: /dls/tmp
