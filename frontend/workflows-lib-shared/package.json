@@ -46,7 +46,7 @@
     "@types/react-resizable": "^4.0.0",
     "react-resizable": "^4.0.2",
     "storybook": "^10.6.9",
-    "@storybook/addon-docs": "^10.6.9"
+    "@storybook/addon-docs": "^11.0.2"
   },
   "eslintConfig": {
     "extends": [
