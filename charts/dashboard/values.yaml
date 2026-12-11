@@ -3,12 +3,12 @@ configuration:
   keycloakRealm: dls
   keycloakClient: workflows-dashboard
   keycloakScope: openid profile posix-uid email
-  graphUrl: https://workflows.diamond.ac.uk/api
-  graphWsUrl: wss://workflows.diamond.ac.uk/api/ws
+  graphUrl: https://workflows.diamond.ac.uk/graphql
+  graphWsUrl: wss://workflows.diamond.ac.uk/graphql/ws
   sourceDir: /usr/share/nginx/html
-  useAuthGateway: "true"
+  useAuthGateway: "false"
   authGatewayLoginUrl: https://workflows.diamond.ac.uk/auth
-  logoutUrl: https://workflows.diamond.ac.uk/auth/logout
+  logoutUrl: https://identity.diamond.ac.uk/realms/dls/protocol/openid-connect/logout
 image:
   registry: ghcr.io
   repository: diamondlightsource/workflows-dashboard
@@ -67,7 +67,7 @@ serviceAccount:
   name: ""
   annotations: []
 authGateway:
-  enabled: true
+  enabled: false
   image:
     registry: ghcr.io
     repository: diamondlightsource/workflows-auth-gateway
