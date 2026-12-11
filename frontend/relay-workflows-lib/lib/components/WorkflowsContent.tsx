@@ -52,7 +52,10 @@ export default function WorkflowsContent({
   isPaginated,
   setIsPaginated,
 }: WorkflowsContentProps) {
-  const queryData = usePreloadedQuery(WorkflowsListViewQuery, queryReference);
+  const queryData = usePreloadedQuery<WorkflowsListViewQueryType>(
+    WorkflowsListViewQuery,
+    queryReference,
+  );
   const data = useFragment<WorkflowsContentFragment$key>(
     WorkflowsContentFragment,
     queryData.workflows,

@@ -286,6 +286,38 @@ opentelemetry-collector:
                   target_label: __name__
                   regex: "(.+)"
                   replacement: "vcluster_syncer_$1"
+            - job_name: "argo-events"
+              kubernetes_sd_configs:
+                - role: pod
+                  selectors:
+                    - role: pod
+                      label: "controller in (eventsource-controller,sensor-controller,eventbus-controller)"
+              relabel_configs:
+                - source_labels:
+                    [
+                      __meta_kubernetes_pod_label_eventbus_name,
+                      __meta_kubernetes_pod_label_controller,
+                    ]
+                  action: replace
+                  regex: (.+);eventbus-controller
+                  replacement: $1
+                  target_label: "eventbus_name"
+                - source_labels:
+                    [
+                      __meta_kubernetes_namespace,
+                      __meta_kubernetes_pod_label_controller,
+                    ]
+                  action: replace
+                  regex: (.+);eventbus-controller
+                  replacement: $1
+                  target_label: "namespace"
+                - source_labels:
+                    [
+                      __meta_kubernetes_pod_label_controller,
+                      __meta_kubernetes_pod_container_port_number,
+                    ]
+                  action: keep
+                  regex: eventbus-controller;7777|(eventsource-controller|sensor-controller);.*
 
       otlp:
         protocols:
@@ -299,8 +331,8 @@ opentelemetry-collector:
         verbosity: detailed
       prometheus:
         endpoint: 0.0.0.0:9090
-        resource_to_telemetry_conversion:
-          enabled: true
+        resource_constant_labels:
+          included: ["*"]
       otlphttp:
         endpoint: "https://otel.tracing.diamond.ac.uk:4318"
         timeout: 30s

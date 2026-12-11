@@ -1,10 +1,19 @@
+# TODO: remove the argus-only refresh-token path (authBrokerConfig.targetName and
+# authBrokerConfig.config, configpolicy.yaml and the argus branches in deployment.yaml) once the
+# argus workflows-tokens-client secret is synced into the vcluster to switch production to the
+# impersonation auth-broker.
+cluster: argus
+
 replicas: 1
 
 image:
   registry: ""
   repository: ghcr.io/diamondlightsource/workflows-auth-broker
   tag: ""
-  digest: ""
+  # TODO: remove once the argus workflows-tokens-client secret is synced into the vcluster,
+  # to switch production to the impersonation auth-broker. Until then production keeps the
+  # refresh-token auth-broker.
+  digest: sha256:24c378ae885a421c65aa528edc98ec34069448dfc83a443df4d37aafe4b4f637 # v0.1.2
   pullPolicy: IfNotPresent
 
 service:
@@ -27,6 +36,18 @@ resources:
     memory: 256Mi
 
 authBrokerConfig:
+  oidcProviderUrl: https://identity.diamond.ac.uk/realms/dls
+  scope: posix-uid
+  tokenReviewAudience: workflows-auth-broker
+
+  clientIdSecret:
+    name: workflows-tokens-client
+    key: client-id
+
+  clientSecretSecret:
+    name: workflows-tokens-client
+    key: client-secret
+
   targetName: auth-broker-config
 
   config:

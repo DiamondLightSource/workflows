@@ -10,6 +10,7 @@ from pydantic import BaseModel, ValidationError
 # `prepareService.enabled` value.
 USE_PREPARE_SERVICE = os.environ.get("PREPARE_SERVICE_ENABLED", "") == "true"
 PREPARE_SERVICE_URL = os.environ.get("PREPARE_SERVICE_URL", "")
+PREPARE_SERVICE_CALLER_TOKEN_SECRET = os.environ.get("PREPARE_SERVICE_CALLER_TOKEN_SECRET", "")
 
 '''
 The body of the POST request to /sync
@@ -111,8 +112,16 @@ class Controller(BaseHTTPRequestHandler):
         continue
       name: str | None = trigger.metadata.name
       namespace: str | None = trigger.metadata.namespace
-      source_type: str | None = trigger.metadata.labels.get("workflows.diamond.ac.uk/source")
-      uid: str | None = trigger.metadata.labels.get("workflows.diamond.ac.uk/posixuid")
+
+      labels = trigger.metadata.labels
+      source_type: str | None = labels.get("workflows.diamond.ac.uk/source")
+      uid: str | None = labels.get("workflows.diamond.ac.uk/posixuid")
+      sub: str | None = labels.get("workflows.diamond.ac.uk/creator")
+      creatorName: str = (
+        labels.get("workflows.diamond.ac.uk/creator-preferred-username")
+        or labels.get("workflows.diamond.ac.uk/creator-fedid")
+        or "Unknown"
+      )
       workflow = trigger.spec.workflow
       template = workflow.template
       eventName = trigger.spec.eventName
@@ -235,6 +244,11 @@ class Controller(BaseHTTPRequestHandler):
           )
           payload.append({"src": src, "dest": f"parameters.{index}.value"})
 
+        if sub:
+          payload.append({"src": {"dependencyName": name, "value": sub}, "dest": "sub"})
+
+        payload.append({"src": {"dependencyName": name, "value": creatorName}, "dest": "creator"})
+
         triggerTemplate = {
           "template": {
             "name": name,
@@ -245,6 +259,12 @@ class Controller(BaseHTTPRequestHandler):
               # /prepare may block until the namespace is Ready (up to 120 s).
               "timeout": 150,
               "payload": payload,
+              "secureHeaders": [{
+                "name": "X-Prepare-And-Submit-Token",
+                "valueFrom": {
+                  "secretKeyRef": {"name": PREPARE_SERVICE_CALLER_TOKEN_SECRET, "key": "token"}
+                },
+              }],
             },
           },
           "policy": {"status": {"allow": [200]}},
@@ -355,4 +375,5 @@ class Controller(BaseHTTPRequestHandler):
       }
       self.wfile.write(json.dumps(error_msg).encode("utf-8"))
 
-HTTPServer(("", 80), Controller).serve_forever()
+if __name__ == "__main__":
+  HTTPServer(("", 80), Controller).serve_forever()

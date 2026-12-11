@@ -88,6 +88,19 @@ pub type OidcClient = openidconnect::Client<
 >;
 
 pub async fn create_oidc_client(config: &CommonConfig) -> Result<(OidcClient, reqwest::Client)> {
+    create_oidc_client_from_credentials(
+        &config.oidc_provider_url,
+        &config.client_id,
+        ClientSecret::new(config.client_secret.clone()),
+    )
+    .await
+}
+
+pub async fn create_oidc_client_from_credentials(
+    oidc_provider_url: &str,
+    client_id: &str,
+    client_secret: ClientSecret,
+) -> Result<(OidcClient, reqwest::Client)> {
     let http_client = reqwest::ClientBuilder::new()
         // Following redirects opens the client up to SSRF vulnerabilities.
         .redirect(reqwest::redirect::Policy::none())
@@ -95,19 +108,15 @@ pub async fn create_oidc_client(config: &CommonConfig) -> Result<(OidcClient, re
 
     // Use OpenID Connect Discovery to fetch the provider metadata.
     let provider_metadata = CoreProviderMetadata::discover_async(
-        IssuerUrl::new(config.oidc_provider_url.to_string())?,
+        IssuerUrl::new(oidc_provider_url.to_string())?,
         &http_client,
     )
     .await?;
 
     let oidc_client = OidcClient::from_provider_metadata(
         provider_metadata,
-        ClientId::new(config.client_id.to_string()),
-        if config.client_secret.is_empty() {
-            None
-        } else {
-            Some(ClientSecret::new(config.client_secret.to_string()))
-        },
+        ClientId::new(client_id.to_string()),
+        Some(client_secret).filter(|secret| !secret.secret().is_empty()),
     );
     Ok((oidc_client, http_client))
 }
@@ -120,10 +129,11 @@ pub fn decode_secret_key(base64_key: &str) -> Result<SecretKey> {
     Ok(SecretKey::from_slice(&BASE64.decode(base64_key)?).ok_or(anyhow!("Invalid secret key"))?)
 }
 
-/// The subset of access-token claims the gateway's `/auth/status` endpoint needs.
+/// The subset of access-token claims auth-gateway and auth-broker need.
 pub struct AccessTokenClaims {
     pub subject: SubjectIdentifier,
     pub expires_at: Option<DateTime<Utc>>,
+    pub fedid: Option<String>,
 }
 
 pub fn claims_from_access_token(access_token: &str) -> Result<AccessTokenClaims> {
@@ -137,12 +147,14 @@ pub fn claims_from_access_token(access_token: &str) -> Result<AccessTokenClaims>
     struct RawClaims {
         sub: String,
         exp: Option<i64>,
+        fedid: Option<String>,
     }
     let raw: RawClaims = serde_json::from_slice(&decoded)?;
     let expires_at = raw.exp.and_then(|exp| DateTime::from_timestamp(exp, 0));
     Ok(AccessTokenClaims {
         subject: SubjectIdentifier::new(raw.sub),
         expires_at,
+        fedid: raw.fedid,
     })
 }
 

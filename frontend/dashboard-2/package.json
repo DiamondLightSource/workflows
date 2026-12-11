@@ -1,0 +1,28 @@
+{
+  "name": "dashboard-2",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "mock": "vite --mode mock",
+    "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "keycloak-js": "^26.2.4",
+    "msw": "^3.0.8",
+    "react-router-dom": "^7.18.7",
+    "workflows-ui": "../workflows-ui",
+    "workflows-apollo": "../workflows-apollo"
+  },
+  "devDependencies": {
+    "babel-plugin-relay": "21.0.1",
+    "vite-plugin-relay": "2.2.1"
+  },
+  "peerDependencies": {
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  }
+}

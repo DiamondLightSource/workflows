@@ -1,9 +1,9 @@
 dependencies:
 - name: common
   repository: oci://docker.io/bitnamicharts
-  version: 2.23.0
+  version: 2.41.0
 - name: argo-cd
   repository: https://argoproj.github.io/argo-helm
-  version: 10.10.5
-digest: sha256:e51d52129957c349f24f8be028d9373312d5b65d4e02c7710e2c167c0eee890a
-generated: "2026-10-16T14:26:22.055308228Z"
+  version: 10.20.4
+digest: sha256:bc435a24a5441baccf4b9855092fbe8988250057ae80503f80a7668752ffaba3
+generated: "2026-12-04T04:42:01.636930548Z"

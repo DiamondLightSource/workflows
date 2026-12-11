@@ -4,22 +4,65 @@ on:
   push:
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/')) && github.run_id || github.ref }}
+  cancel-in-progress: true
+
 jobs:
 
   detect_files_changed:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
+      auth_broker: ${{ steps.filter.outputs.auth_broker }}
+      auth_gateway: ${{ steps.filter.outputs.auth_gateway }}
+      graph_proxy: ${{ steps.filter.outputs.graph_proxy }}
+      sessionspaces_controller: ${{ steps.filter.outputs.sessionspaces_controller }}
+      frontend: ${{ steps.filter.outputs.frontend }}
       identity_mapper: ${{ steps.filter.outputs.identity_mapper }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Detect detect files changed
+      - name: Detect files changed
         id: filter
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
+            backend_workspace: &backend_workspace
+              - 'backend/*'
+              - '.github/workflows/**'
+            auth_core: &auth_core
+              - 'backend/auth-core/**'
+            telemetry: &telemetry
+              - 'backend/telemetry/**'
+            argo_workflows_openapi: &argo_workflows_openapi
+              - 'backend/argo-workflows-openapi/**'
+            auth_broker:
+              - *backend_workspace
+              - *auth_core
+              - 'backend/auth-broker/**'
+            auth_gateway:
+              - *backend_workspace
+              - *auth_core
+              - 'backend/auth-gateway/**'
+            graph_proxy:
+              - *backend_workspace
+              - *auth_core
+              - *telemetry
+              - *argo_workflows_openapi
+              - 'backend/graph-proxy/**'
+            sessionspaces_controller:
+              - *backend_workspace
+              - 'backend/sessionspaces-controller/**'
+            frontend:
+              - 'frontend/**'
+              - 'backend/**'
+              - '.github/workflows/**'
             identity_mapper:
               - 'backend/identity-mapper/**'
+              - '.github/workflows/**'
 
   helm_lint:
     # Deduplicate jobs from pull requests and branch pushes within the same repo.
@@ -31,38 +74,22 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     uses: ./.github/workflows/_kyverno_policy.yaml
 
-  sessionspaces_code:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    uses: ./.github/workflows/_sessionspaces_code.yaml
-
-  sessionspaces_container:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    needs: sessionspaces_code
-    uses: ./.github/workflows/_sessionspaces_container.yaml
-    permissions:
-      contents: read
-      packages: write
-
   sessionspaces_controller_code:
     # Deduplicate jobs from pull requests and branch pushes within the same repo.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     uses: ./.github/workflows/_sessionspaces_controller_code.yaml
 
   sessionspaces_webhook_container:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    needs: sessionspaces_controller_code
+    needs: [detect_files_changed, sessionspaces_controller_code]
+    if: (startsWith(github.ref, 'refs/tags/sessionspaces-controller@') || needs.detect_files_changed.outputs.sessionspaces_controller == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     uses: ./.github/workflows/_sessionspaces_webhook_container.yaml
     permissions:
       contents: read
       packages: write
 
   sessionspaces_api_container:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    needs: sessionspaces_controller_code
+    needs: [detect_files_changed, sessionspaces_controller_code]
+    if: (startsWith(github.ref, 'refs/tags/sessionspaces-controller@') || needs.detect_files_changed.outputs.sessionspaces_controller == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     uses: ./.github/workflows/_sessionspaces_api_container.yaml
     permissions:
       contents: read
@@ -80,9 +107,8 @@ jobs:
     uses: ./.github/workflows/_graph_proxy_schema.yaml
 
   graph_proxy_container:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    needs: graph_proxy_code
+    needs: [detect_files_changed, graph_proxy_code]
+    if: (startsWith(github.ref, 'refs/tags/graph-proxy@') || needs.detect_files_changed.outputs.graph_proxy == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     uses: ./.github/workflows/_graph_proxy_container.yaml
     permissions:
       contents: read
@@ -94,9 +120,8 @@ jobs:
     uses: ./.github/workflows/_auth_broker_code.yaml
 
   auth_broker_container:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    needs: auth_broker_code
+    needs: [detect_files_changed, auth_broker_code]
+    if: (startsWith(github.ref, 'refs/tags/auth-broker@') || needs.detect_files_changed.outputs.auth_broker == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     uses: ./.github/workflows/_auth_broker_container.yaml
     permissions:
       contents: read
@@ -108,9 +133,8 @@ jobs:
     uses: ./.github/workflows/_auth_gateway_code.yaml
 
   auth_gateway_container:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    needs: auth_gateway_code
+    needs: [detect_files_changed, auth_gateway_code]
+    if: (startsWith(github.ref, 'refs/tags/auth-gateway@') || needs.detect_files_changed.outputs.auth_gateway == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     uses: ./.github/workflows/_auth_gateway_container.yaml
     permissions:
       contents: read
@@ -141,9 +165,8 @@ jobs:
     uses: ./.github/workflows/_frontend_code.yaml
 
   dashboard_container:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    needs: frontend_code
+    needs: [detect_files_changed, frontend_code]
+    if: (startsWith(github.ref, 'refs/tags/dashboard@') || needs.detect_files_changed.outputs.frontend == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     uses: ./.github/workflows/_dashboard_container.yaml
     permissions:
       contents: read

@@ -23,6 +23,7 @@ KUBE_API = os.environ.get("KUBE_API", "https://kubernetes.default.svc")
 # to the API's 120 s preparation timeout.
 REQUEST_TIMEOUT = int(os.environ.get("REQUEST_TIMEOUT", "150"))
 PORT = int(os.environ.get("PORT", "80"))
+CALLER_TOKEN_HEADER = "X-Prepare-And-Submit-Token"
 
 
 def _token(path):
@@ -51,19 +52,60 @@ def _prepare(namespace, token):
         return error.code
 
 
-def _submit(namespace, template, event_id, posixuid, parameters, token):
-    """Submit the Workflow via the Kubernetes API, returning the status code."""
+def _kube_post(path, body, token):
+    """POST to the Kubernetes API, returning the status code and decoded body."""
     context = (
         ssl.create_default_context(cafile=KUBE_CA_FILE)
         if KUBE_API.startswith("https")
         else None
     )
+    request = urllib.request.Request(
+        f"{KUBE_API}{path}",
+        data=json.dumps(body).encode(),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT, context=context) as response:
+            return response.status, json.load(response)
+    except urllib.error.HTTPError as error:
+        return error.code, {}
+
+
+def _authenticated_username(caller_token, token):
+    """Return the username Kubernetes authenticates caller_token as, or None."""
+    status, review = _kube_post(
+        "/apis/authentication.k8s.io/v1/tokenreviews",
+        {
+            "apiVersion": "authentication.k8s.io/v1",
+            "kind": "TokenReview",
+            "spec": {"token": caller_token},
+        },
+        token,
+    )
+    if status != 201:
+        raise RuntimeError(f"TokenReview returned status {status}")
+    review_status = review.get("status", {})
+    if not review_status.get("authenticated"):
+        return None
+    return review_status.get("user", {}).get("username")
+
+
+def _submit(namespace, template, event_id, posixuid, sub, creator, parameters, token):
+    """Submit the Workflow via the Kubernetes API, returning the status code."""
     body = {
         "apiVersion": "argoproj.io/v1alpha1",
         "kind": "Workflow",
         "metadata": {
             "generateName": f"{template}-event-",
-            "labels": {"workflows.diamond.ac.uk/triggeruid": posixuid or ""},
+            "labels": {
+                "workflows.diamond.ac.uk/triggeruid": posixuid or "",
+                "workflows.diamond.ac.uk/creator": sub,
+                "workflows.diamond.ac.uk/creator-name": creator,
+            },
         },
         "spec": {
             "serviceAccountName": "argo-workflow",
@@ -76,26 +118,19 @@ def _submit(namespace, template, event_id, posixuid, parameters, token):
             },
         },
     }
-    url = f"{KUBE_API}/apis/argoproj.io/v1alpha1/namespaces/{namespace}/workflows"
-    request = urllib.request.Request(
-        url,
-        data=json.dumps(body).encode(),
-        headers={
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
+    status, _ = _kube_post(
+        f"/apis/argoproj.io/v1alpha1/namespaces/{namespace}/workflows", body, token
     )
-    try:
-        with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT, context=context) as response:
-            return response.status
-    except urllib.error.HTTPError as error:
-        return error.code
+    return status
 
 
 class Handler(BaseHTTPRequestHandler):
+    allowed_caller: str
+
     def do_POST(self):
         try:
+            if not self._caller_is_allowed():
+                return
             length = int(self.headers.get("Content-Length", 0))
             payload = json.loads(self.rfile.read(length) or b"{}")
             self._handle(payload)
@@ -103,43 +138,62 @@ class Handler(BaseHTTPRequestHandler):
             self.log_message("failed: %s", error)
             self._reply(502, {"prepared": False, "submitted": False, "error": str(error)})
 
+    def _caller_is_allowed(self):
+        caller_token = self.headers.get(CALLER_TOKEN_HEADER)
+        if not caller_token:
+            self._reply(401, {"error": f"missing {CALLER_TOKEN_HEADER} header"})
+            return False
+        caller = _authenticated_username(caller_token, _token(KUBE_TOKEN_FILE))
+        if caller != self.allowed_caller:
+            self.log_message("rejected caller %s", caller or "<unauthenticated>")
+            self._reply(403, {"error": "caller is not allowed"})
+            return False
+        return True
+
     def _handle(self, payload):
         namespace = str(payload.get("namespace") or "")
         if not namespace:
             self._reply(400, {"error": "missing namespace"})
             return
 
+        prepared = False
         token = _token(KUBE_TOKEN_FILE)
-        status = _prepare(namespace, token)
-        if status == 400:
-            # Not a real ISPyB session: nothing to prepare or submit.
-            self.log_message("no ISPyB session for %s; skipping", namespace)
-            self._reply(
-                200,
-                {"prepared": False, "skipped": True, "reason": "not an ISPyB session"},
-            )
-            return
-        if status == 403:
-            self.log_message(
-                "prepare denied for %s (status 403); skipping", namespace
-            )
-            self._reply(
-                200,
-                {"prepared": False, "skipped": True, "reason": "prepare denied"},
-            )
-            return
-        if status != 200:
-            # Transient or unknown failure: fail the trigger so it is retried.
-            self._reply(
-                502, {"prepared": False, "error": f"prepare returned status {status}"}
-            )
-            return
+        if "ks10000" in namespace:
+            self.log_message("preparation prevented for test namespace %s; submitting", namespace)
+        else:
+            status = _prepare(namespace, token)
+            if status == 400:
+                # Not a real ISPyB session: nothing to prepare or submit.
+                self.log_message("no ISPyB session for %s; skipping", namespace)
+                self._reply(
+                    200,
+                    {"prepared": prepared, "skipped": True, "reason": "not an ISPyB session"},
+                )
+                return
+            if status == 403:
+                self.log_message(
+                    "prepare denied for %s (status 403); skipping", namespace
+                )
+                self._reply(
+                    200,
+                    {"prepared": prepared, "skipped": True, "reason": "prepare denied"},
+                )
+                return
+            if status != 200:
+                # Transient or unknown failure: fail the trigger so it is retried.
+                self._reply(
+                    502, {"prepared": prepared, "error": f"prepare returned status {status}"}
+                )
+                return
+            prepared = True
 
         submitted = _submit(
             namespace,
             str(payload.get("template") or ""),
             str(payload.get("eventId") or ""),
             str(payload.get("posixuid") or ""),
+            str(payload.get("sub") or ""),
+            str(payload.get("creator") or "Unknown"),
             payload.get("parameters") or [],
             token,
         )
@@ -147,7 +201,7 @@ class Handler(BaseHTTPRequestHandler):
             self._reply(
                 200,
                 {
-                    "prepared": True,
+                    "prepared": prepared,
                     "submitted": True,
                     "alreadyExists": submitted == 409,
                 },
@@ -158,7 +212,7 @@ class Handler(BaseHTTPRequestHandler):
         )
         self._reply(
             502,
-            {"prepared": True, "submitted": False, "error": f"submit returned {submitted}"},
+            {"prepared": prepared, "submitted": False, "error": f"submit returned {submitted}"},
         )
 
     def _reply(self, code, body):
@@ -174,6 +228,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    Handler.allowed_caller = os.environ["ALLOWED_CALLER"]
     server = ThreadingHTTPServer(("", PORT), Handler)
     server.daemon_threads = True
     server.serve_forever()

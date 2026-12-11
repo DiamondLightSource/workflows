@@ -4,9 +4,9 @@ description: >-
   Token broker service that validates pod identity via Kubernetes TokenReview
   and serves OIDC access tokens
 type: application
-version: 0.1.9
-appVersion: 0.1.1
+version: 0.2.0
+appVersion: 0.2.0
 dependencies:
   - name: common
-    version: 2.23.0
+    version: 2.41.0
     repository: oci://docker.io/bitnamicharts

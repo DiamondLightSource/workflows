@@ -1,5 +1,6 @@
 use std::collections::HashSet;
 
+use anyhow::bail;
 use argo_workflows_openapi::IoArgoprojWorkflowV1alpha1Workflow;
 use async_graphql::{
     Enum, InputObject, InputValueError, InputValueResult, Scalar, ScalarType, Value,
@@ -118,7 +119,7 @@ pub enum WorkflowLabelSelectorOperator {
 
 /// Represents a label selector for filtering workflows based on labels
 #[derive(Debug, Clone, InputObject)]
-pub struct LabelSelector {
+pub struct WorkflowLabelSelectorInput {
     /// The label key to filter on
     key: String,
     /// The operator to use for the label selection
@@ -164,7 +165,9 @@ pub struct DatetimeOperatorInput {
 #[derive(Debug, Default, Clone, InputObject)]
 pub struct WorkflowFilter {
     /// The status of the workflow (e.g., pending, running, succeeded, failed, error)
-    workflow_status_filter: Option<WorkflowStatusFilter>,
+    /// Only workflows with statuses included in the list are shown (OR is applied to statuses in the list)
+    /// If the list is empty no status filter is applied
+    statuses: Option<Vec<WorkflowStatusKind>>,
 
     /// The fedid of the user who created the workflow
     creator: Option<Creator>,
@@ -174,7 +177,7 @@ pub struct WorkflowFilter {
 
     /// Additional label selectors for filtering workflows
     #[graphql(name = "labelSelectors")]
-    labels: Option<Vec<LabelSelector>>,
+    labels: Option<Vec<WorkflowLabelSelectorInput>>,
 
     /// Workflow parameter key/value filters
     parameters: Option<Vec<WorkflowParameterFilter>>,
@@ -229,8 +232,7 @@ impl WorkflowFilter {
     fn create_label_selection(&self) -> String {
         let mut label_selectors = Vec::new();
 
-        self.workflow_status_filter
-            .generate_labels(&mut label_selectors);
+        self.statuses.generate_labels(&mut label_selectors);
 
         self.creator.generate_labels(&mut label_selectors);
 
@@ -289,60 +291,57 @@ impl WorkflowFilter {
                 .is_some_and(|value| value == &filter.value)
         })
     }
-}
 
-/// Represents workflow status filters
-#[allow(clippy::missing_docs_in_private_items)]
-#[derive(Debug, Default, Clone, InputObject)]
-struct WorkflowStatusFilter {
-    #[graphql(default = false)]
-    pending: bool,
-    #[graphql(default = false)]
-    running: bool,
-    #[graphql(default = false)]
-    succeeded: bool,
-    #[graphql(default = false)]
-    failed: bool,
-    #[graphql(default = false)]
-    error: bool,
-}
-
-#[allow(clippy::missing_docs_in_private_items)]
-impl WorkflowStatusFilter {
-    pub fn is_enabled(&self) -> bool {
-        self.pending || self.running || self.succeeded || self.failed || self.error
-    }
-
-    fn to_phases(&self) -> Vec<&'static str> {
-        let mut phases = Vec::new();
-        if self.pending {
-            phases.push("Pending");
+    /// Validates user-supplied label selectors for number of values
+    pub fn validate(&self) -> anyhow::Result<()> {
+        for selector in self.labels.iter().flatten() {
+            selector.validate()?;
         }
-        if self.running {
-            phases.push("Running");
-        }
-        if self.succeeded {
-            phases.push("Succeeded");
-        }
-        if self.failed {
-            phases.push("Failed");
-        }
-        if self.error {
-            phases.push("Error");
-        }
-        phases
+        Ok(())
     }
 }
 
-impl GraphFilter for WorkflowStatusFilter {
+/// Possible states of a workflow
+#[derive(Enum, Copy, Clone, Eq, PartialEq, Debug, Hash)]
+enum WorkflowStatusKind {
+    /// Workflow has pending status
+    Pending,
+    /// Workflow has running status
+    Running,
+    /// Workflow has succeeded status
+    Succeeded,
+    /// Workflow has failed status
+    Failed,
+    /// Workflow has error status
+    Error,
+}
+
+impl WorkflowStatusKind {
+    /// Returns the string representation of the variant
+    fn as_phase(&self) -> String {
+        match self {
+            WorkflowStatusKind::Pending => String::from("Pending"),
+            WorkflowStatusKind::Running => String::from("Running"),
+            WorkflowStatusKind::Succeeded => String::from("Succeeded"),
+            WorkflowStatusKind::Failed => String::from("Failed"),
+            WorkflowStatusKind::Error => String::from("Error"),
+        }
+    }
+}
+
+impl GraphFilter for Vec<WorkflowStatusKind> {
     fn generate_labels(&self, labels: &mut Vec<String>) {
-        if self.is_enabled() {
-            let status_label = format!(
-                "workflows.argoproj.io/phase in ({})",
-                self.to_phases().join(", ")
-            );
-            labels.push(status_label);
+        if self.is_empty() {
+            return;
         }
+
+        labels.push(format!(
+            "workflows.argoproj.io/phase in ({})",
+            self.iter()
+                .map(WorkflowStatusKind::as_phase)
+                .collect::<Vec::<String>>()
+                .join(", ")
+        ));
     }
 }
 
@@ -399,7 +398,7 @@ impl GraphFilter for Template {
     }
 }
 
-impl GraphFilter for Vec<LabelSelector> {
+impl GraphFilter for Vec<WorkflowLabelSelectorInput> {
     fn generate_labels(&self, labels: &mut Vec<String>) {
         for selector in self {
             labels.push(selector.to_label_selector());
@@ -407,7 +406,33 @@ impl GraphFilter for Vec<LabelSelector> {
     }
 }
 
-impl LabelSelector {
+impl WorkflowLabelSelectorInput {
+    /// Checks that the number of supplied values is valid for the operator
+    pub fn validate(&self) -> anyhow::Result<()> {
+        let count = self.values.as_ref().map_or(0, Vec::len);
+
+        let (valid, expected) = match self.operator {
+            WorkflowLabelSelectorOperator::Eq | WorkflowLabelSelectorOperator::Ne => {
+                (count == 1, "exactly one value")
+            }
+            WorkflowLabelSelectorOperator::In | WorkflowLabelSelectorOperator::NotIn => {
+                (count >= 1, "one or more values")
+            }
+            WorkflowLabelSelectorOperator::Exists | WorkflowLabelSelectorOperator::DoesNotExist => {
+                (count == 0, "no values")
+            }
+        };
+
+        if !valid {
+            bail!(
+                "label selector '{}' with operator {:?} requires {expected}, but {count} provided",
+                self.key,
+                self.operator
+            );
+        }
+        Ok(())
+    }
+
     /// Converts the LabelSelector into a string representation suitable for use in a label selector query
     fn to_label_selector(&self) -> String {
         match self.operator {
@@ -458,9 +483,9 @@ impl LabelSelector {
 #[cfg(test)]
 mod tests {
     use super::{
-        Creator, DatetimeOperatorInput, LabelSelector, ScienceGroup, Template,
-        WorkflowAnnotationFilter, WorkflowFilter, WorkflowLabelSelectorOperator,
-        WorkflowParameterFilter, WorkflowStatusFilter, WorkflowTemplatesFilter,
+        Creator, DatetimeOperatorInput, ScienceGroup, Template, WorkflowAnnotationFilter,
+        WorkflowFilter, WorkflowLabelSelectorInput, WorkflowLabelSelectorOperator,
+        WorkflowParameterFilter, WorkflowStatusKind, WorkflowTemplatesFilter,
     };
     use url::Url;
 
@@ -548,7 +573,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             annotations: None,
             labels: None,
             parameters: Some(vec![parameter_filter("scan_number", "12345")]),
@@ -566,7 +591,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             annotations: None,
             labels: None,
             parameters: Some(vec![parameter_filter("scan_number", "12345")]),
@@ -584,7 +609,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             annotations: None,
             parameters: Some(vec![parameter_filter("scan_number", "12345")]),
@@ -603,7 +628,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -622,7 +647,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             annotations: None,
             parameters: Some(vec![
@@ -644,7 +669,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             annotations: None,
             parameters: Some(vec![
@@ -667,7 +692,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: Some(vec![parameter_filter("scan_number", "12345")]),
             annotations: None,
@@ -691,7 +716,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![annotation_filter("example.com/foo", "bar")]),
@@ -708,7 +733,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![annotation_filter("example.com/foo", "bar")]),
@@ -725,7 +750,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![annotation_filter("example.com/foo", "bar")]),
@@ -742,7 +767,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![
@@ -765,7 +790,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: Some(vec![
@@ -789,7 +814,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -810,7 +835,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -831,7 +856,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -852,7 +877,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -873,7 +898,7 @@ mod tests {
         let filter = WorkflowFilter {
             creator: None,
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -980,8 +1005,8 @@ mod tests {
             creator: None,
             template: None,
             annotations: None,
-            workflow_status_filter: None,
-            labels: Some(vec![LabelSelector {
+            statuses: None,
+            labels: Some(vec![WorkflowLabelSelectorInput {
                 key: "beamline".to_string(),
                 operator: WorkflowLabelSelectorOperator::Eq,
                 values: Some(vec!["i14".to_string()]),
@@ -1001,8 +1026,8 @@ mod tests {
             creator: Some(creator),
             template: None,
             annotations: None,
-            workflow_status_filter: None,
-            labels: Some(vec![LabelSelector {
+            statuses: None,
+            labels: Some(vec![WorkflowLabelSelectorInput {
                 key: "beamline".to_string(),
                 operator: WorkflowLabelSelectorOperator::Eq,
                 values: Some(vec!["i14".to_string()]),
@@ -1023,8 +1048,8 @@ mod tests {
             creator: None,
             template: None,
             annotations: None,
-            workflow_status_filter: None,
-            labels: Some(vec![LabelSelector {
+            statuses: None,
+            labels: Some(vec![WorkflowLabelSelectorInput {
                 key: "beamline".to_string(),
                 operator: WorkflowLabelSelectorOperator::Eq,
                 values: Some(vec!["i14".to_string()]),
@@ -1036,6 +1061,63 @@ mod tests {
         assert_eq!(filters.create_label_selection(), "beamline=i14");
     }
 
+    fn selector(
+        operator: WorkflowLabelSelectorOperator,
+        values: Option<Vec<&str>>,
+    ) -> WorkflowLabelSelectorInput {
+        WorkflowLabelSelectorInput {
+            key: "beamline".to_string(),
+            operator,
+            values: values.map(|v| v.into_iter().map(String::from).collect()),
+        }
+    }
+
+    #[tokio::test]
+    async fn eq_and_ne_require_exactly_one_value() {
+        use WorkflowLabelSelectorOperator::{Eq, Ne};
+        for op in [Eq, Ne] {
+            assert!(selector(op, Some(vec!["i14"])).validate().is_ok());
+            assert!(selector(op, None).validate().is_err());
+            assert!(selector(op, Some(vec![])).validate().is_err());
+            assert!(selector(op, Some(vec!["i14", "i13"])).validate().is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn in_and_not_in_require_one_or_more_values() {
+        use WorkflowLabelSelectorOperator::{In, NotIn};
+        for op in [In, NotIn] {
+            assert!(selector(op, Some(vec!["i14"])).validate().is_ok());
+            assert!(selector(op, Some(vec!["i14", "i13"])).validate().is_ok());
+            assert!(selector(op, None).validate().is_err());
+            assert!(selector(op, Some(vec![])).validate().is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn exists_and_does_not_exist_require_no_values() {
+        use WorkflowLabelSelectorOperator::{DoesNotExist, Exists};
+        for op in [Exists, DoesNotExist] {
+            assert!(selector(op, None).validate().is_ok());
+            assert!(selector(op, Some(vec![])).validate().is_ok());
+            assert!(selector(op, Some(vec!["i14"])).validate().is_err());
+        }
+    }
+
+    #[tokio::test]
+    async fn workflow_filter_validate_rejects_any_invalid_selector() {
+        let filter = WorkflowFilter {
+            labels: Some(vec![
+                selector(WorkflowLabelSelectorOperator::Eq, Some(vec!["i14"])),
+                selector(WorkflowLabelSelectorOperator::In, None),
+            ]),
+            ..Default::default()
+        };
+        assert!(filter.validate().is_err());
+
+        assert!(WorkflowFilter::default().validate().is_ok());
+    }
+
     // Workflows--------------------------------------------
     #[tokio::test]
     async fn creator() {
@@ -1043,7 +1125,7 @@ mod tests {
         let filters = WorkflowFilter {
             creator: Some(creator),
             template: None,
-            workflow_status_filter: None,
+            statuses: None,
             labels: None,
             parameters: None,
             annotations: None,
@@ -1058,20 +1140,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn phase() {
+    async fn status() {
         let creator = Creator("test".to_string());
-        let phases = WorkflowStatusFilter {
-            error: false,
-            failed: false,
-            pending: false,
-            succeeded: false,
-            running: true,
-        };
+        let statuses = vec![WorkflowStatusKind::Running];
 
         let filters = WorkflowFilter {
             creator: Some(creator),
             template: None,
-            workflow_status_filter: Some(phases),
+            statuses: Some(statuses),
             labels: None,
             parameters: None,
             annotations: None,
@@ -1086,20 +1162,14 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn multi_phase() {
+    async fn multiple_statuses() {
         let creator = Creator("test".to_string());
-        let phases = WorkflowStatusFilter {
-            error: false,
-            failed: true,
-            pending: false,
-            succeeded: false,
-            running: true,
-        };
+        let statuses = vec![WorkflowStatusKind::Running, WorkflowStatusKind::Failed];
 
         let filters = WorkflowFilter {
             creator: Some(creator),
             template: None,
-            workflow_status_filter: Some(phases),
+            statuses: Some(statuses),
             labels: None,
             parameters: None,
             annotations: None,
@@ -1110,6 +1180,28 @@ mod tests {
         assert_eq!(
             labels,
             "workflows.argoproj.io/phase in (Running, Failed),workflows.argoproj.io/creator-preferred-username=test"
+        );
+    }
+
+    #[tokio::test]
+    async fn empty_statuses_field() {
+        let creator = Creator("test".to_string());
+        let statuses = Vec::new();
+
+        let filters = WorkflowFilter {
+            creator: Some(creator),
+            template: None,
+            statuses: Some(statuses),
+            labels: None,
+            parameters: None,
+            annotations: None,
+            submitted_time: None,
+        };
+
+        let labels = filters.create_label_selection();
+        assert_eq!(
+            labels,
+            "workflows.argoproj.io/creator-preferred-username=test"
         );
     }
 
@@ -1161,19 +1253,13 @@ mod tests {
     #[tokio::test]
     async fn creator_phase_template() {
         let creator = Creator("test".to_string());
-        let phases = WorkflowStatusFilter {
-            error: false,
-            failed: false,
-            pending: false,
-            succeeded: false,
-            running: true,
-        };
+        let phases = vec![WorkflowStatusKind::Running];
         let template = Template("template-name".to_string());
 
         let filters = WorkflowFilter {
             creator: Some(creator),
             template: Some(template),
-            workflow_status_filter: Some(phases),
+            statuses: Some(phases),
             labels: None,
             parameters: None,
             annotations: None,

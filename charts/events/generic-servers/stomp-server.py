@@ -7,6 +7,7 @@ import stomp.utils
 import queue
 import json
 import os
+import threading
 from concurrent import futures
 from pydantic import BaseModel, ConfigDict
 from typing import Literal
@@ -54,8 +55,10 @@ def connect_and_subscribe(conn: stomp.Connection, config: EventSourceConfig):
 
 class ConnectionManager:
     def __init__(self):
-        self.connection: stomp.Connection
+        self.connection: stomp.Connection | None = None
         self.queue = queue.SimpleQueue()
+        self._close_lock = threading.Lock()
+        self._listener: _StompListener | None = None
 
     def create_connection(self, request: generic_pb2.EventSource) -> None:
         config = parse_config(request.config)
@@ -64,55 +67,102 @@ class ConnectionManager:
             logging.error("No config supplied")
             return
         logging.debug("Using config: %s", config)
-        conn = stomp.Connection([(config.host, config.port)], heartbeats=(10000, 10000))
-        conn.set_listener("", _StompListener(self.queue, conn, config))
-        connect_and_subscribe(conn, config)
+        conn = stomp.Connection(
+            [(config.host, config.port)],
+            heartbeats=(10000, 10000),
+            reconnect_attempts_max=-1,  # Unlimited retries
+            reconnect_sleep_initial=1.0,  # 1 second
+            reconnect_sleep_increase=1.0,  # +100% sleep each retry...
+            reconnect_sleep_max=60 * 60,  # ...up to a 1 hour maximum sleep
+        )
+        listener = _StompListener(self.queue, conn, config)
+        conn.set_listener("", listener)
         self.connection = conn
+        self._listener = listener
+        try:
+            connect_and_subscribe(conn, config)
+        except Exception:
+            self.close()
+            raise
 
     def get_queue(self) -> queue.SimpleQueue:
         return self.queue
 
-    def get_connection(self) -> stomp.Connection:
+    def get_connection(self) -> stomp.Connection | None:
         return self.connection
+
+    def close(self) -> None:
+        with self._close_lock:
+            if self._listener:
+                self._listener.stop()
+            conn, self.connection = self.connection, None
+            if conn:
+                try:
+                    if conn.is_connected():
+                        conn.disconnect()
+                except:
+                    logging.exception("Error while disconnecting from broker")
 
 
 class _StompListener(stomp.ConnectionListener):
     def __init__(self, q, conn, config):
         self.q: queue.SimpleQueue = q
         self.conn = conn
-        self.config = config
+        self.config: EventSourceConfig = config
         self.start_messages = ExpiringDict(100, 60**2 * 24)  # One day expiry
+        self._closing = threading.Event()
+
+    def stop(self) -> None:
+        self._closing.set()
 
     def _add_start_message(self, message: dict) -> None:
         uid: str | None = message.get("doc", {}).get("uid")
         if uid:
             self.start_messages[uid] = message
         else:
-            logging.warning("The uid field is missing from this 'start' message")
+            logging.warning(
+                "%s: The uid field is missing from this 'start' message",
+                self.config.host,
+            )
 
     def _merge_stop_with_start(self, stop_message: dict) -> dict:
         uid: str | None = stop_message.get("doc", {}).get("run_start")
         if uid:
             start_message = self.start_messages.pop(uid, None)
             if not start_message:
-                logging.error(f"Unable to find start message with uid {uid}")
+                logging.error(
+                    f"{self.config.host}: Unable to find start message with uid {uid}"
+                )
             else:
                 return conservative_merger.merge(stop_message, start_message)
-        logging.error(f"The run_start field is missing from the 'stop' message")
+        logging.error(
+            "%s: The run_start field is missing from the 'stop' message",
+            self.config.host,
+        )
         return stop_message
 
     def on_connected(self, frame: stomp.utils.Frame) -> None:
-        logging.info("Connected to STOMP broker")
+        logging.info("%s: Connected to STOMP broker", self.config.host)
 
     def on_disconnected(self):
-        logging.warning("Disconnected from broker. Attempting reconnection...")
-        connect_and_subscribe(self.conn, self.config)
+        if self._closing.is_set():
+            logging.info(
+                "%s: Disconnected from broker (closed by client)", self.config.host
+            )
+            return
+        logging.warning(
+            "%s: Disconnected from broker. Attempting reconnection...", self.config.host
+        )
+        try:
+            connect_and_subscribe(self.conn, self.config)
+        except Exception:
+            logging.exception("Reconnection failed")
 
     def on_error(self, frame: stomp.utils.Frame) -> None:
-        logging.error("Broker error: %s", frame.body)
+        logging.error("%s: Broker error: %s", self.config.host, frame.body)
 
     def on_message(self, frame: stomp.utils.Frame) -> None:
-        logging.debug("Message received: %s", frame.body)
+        logging.debug("%s: Message received: %s", self.config.host, frame.body)
         if isinstance(frame.body, str):
             messageJson = json.loads(frame.body)
             message_type = messageJson.get("name")
@@ -125,10 +175,12 @@ class _StompListener(stomp.ConnectionListener):
                     self.q.put(json.dumps(matched_message))
 
             else:
-                logging.debug(f"Unsupported message type: {message_type}")
+                logging.debug(
+                    f"{self.config.host}: Unsupported message type: {message_type}"
+                )
 
     def on_heartbeat(self) -> None:
-        logging.debug("Hearbeat received")
+        logging.debug("%s: Hearbeat received", self.config.host)
 
 
 class StompEventServicer(generic_pb2_grpc.EventingServicer):
@@ -136,13 +188,16 @@ class StompEventServicer(generic_pb2_grpc.EventingServicer):
         conn_manager = ConnectionManager()
         conn_manager.create_connection(request)
         msg_queue = conn_manager.get_queue()
-        while msg_queue:
-            try:
-                msg = msg_queue.get(timeout=1)
-            except queue.Empty:
-                continue
+        try:
+            while context.is_active():
+                try:
+                    msg = msg_queue.get(timeout=1)
+                except queue.Empty:
+                    continue
 
-            yield _build_event(msg)
+                yield _build_event(msg)
+        finally:
+            conn_manager.close()
 
 
 def serve():

@@ -38,6 +38,8 @@ vcluster:
             - --authentication-config=/etc/authn-config/authn-config.yaml
             - --max-requests-inflight=400
             - --max-mutating-requests-inflight=200
+            - --feature-gates=MutatingAdmissionPolicy=true
+            - --runtime-config=admissionregistration.k8s.io/v1beta1=true
         # vCluster documentation recommends keeping this version in sync with the host cluster
         # see: https://www.vcluster.com/docs/vcluster/manage/upgrade/supported_versions#kubernetes-compatibility-matrix
         version: v1.35.7
@@ -149,6 +151,8 @@ vcluster:
                     selfHeal: true
   sync:
     toHost:
+      pods:
+        useSecretsForSATokens: true
       ingresses:
         enabled: true
     fromHost:
@@ -271,6 +275,8 @@ authenticationConfiguration:
           valueExpression: "string(claims.?posix_uid.orValue(36055))" # use k8s-workflows uid
         - key: "workflows.diamond.ac.uk/is-service-account"
           valueExpression: "claims.?fedid.hasValue() ? '' : 'true'"
+        - key: "workflows.diamond.ac.uk/fedid"
+          valueExpression: "claims.?fedid.orValue('')"
     claimValidationRules:
       - expression: >
           claims.?fedid.hasValue()
