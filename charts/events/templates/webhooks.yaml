@@ -40,6 +40,8 @@ spec:
           value: {{ .Values.prepareService.enabled | quote }}
         - name: PREPARE_SERVICE_URL
           value: {{ .Values.prepareService.url }}
+        - name: PREPARE_SERVICE_CALLER_TOKEN_SECRET
+          value: {{ include "events.prepareCallerTokenSecret" . }}
       volumes:
       - name: hooks
         configMap:
