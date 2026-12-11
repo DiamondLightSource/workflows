@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/DiamondLightSource/workflows/compare/graph-proxy@v0.5.0...graph-proxy@v0.5.1) (2026-12-11)
+
+
+### Features
+
+* **graph-proxy:** add workflow sorting with pagination support ([99bbf0d](https://github.com/DiamondLightSource/workflows/commit/99bbf0d9c65259c6d9cd84bc483eefbfa7cfa637))
+
 ## [0.5.0](https://github.com/DiamondLightSource/workflows/compare/graph-proxy@v0.4.1...graph-proxy@v0.5.0) (2026-12-07)
 
 
