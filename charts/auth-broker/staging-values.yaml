@@ -1,9 +1,2 @@
-cluster: pollux
-
-image:
-  # TODO: remove when production digest pin in values.yaml is removed
-  # i.e. when production has been switched to impersonation auth-broker
-  digest: ""
-
 authBrokerConfig:
   oidcProviderUrl: https://identity-test.diamond.ac.uk/realms/dls

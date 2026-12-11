@@ -81,7 +81,7 @@ jobs:
 
   sessionspaces_webhook_container:
     needs: [detect_files_changed, sessionspaces_controller_code]
-    if: (startsWith(github.ref, 'refs/tags/sessionspaces-controller@') || needs.detect_files_changed.outputs.sessionspaces_controller == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: (startsWith(github.ref, 'refs/tags/sessionspaces-controller@') || needs.detect_files_changed.outputs.sessionspaces_controller == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && !startsWith(github.ref, 'refs/heads/release-please--')
     uses: ./.github/workflows/_sessionspaces_webhook_container.yaml
     permissions:
       contents: read
@@ -89,7 +89,7 @@ jobs:
 
   sessionspaces_api_container:
     needs: [detect_files_changed, sessionspaces_controller_code]
-    if: (startsWith(github.ref, 'refs/tags/sessionspaces-controller@') || needs.detect_files_changed.outputs.sessionspaces_controller == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: (startsWith(github.ref, 'refs/tags/sessionspaces-controller@') || needs.detect_files_changed.outputs.sessionspaces_controller == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && !startsWith(github.ref, 'refs/heads/release-please--')
     uses: ./.github/workflows/_sessionspaces_api_container.yaml
     permissions:
       contents: read
@@ -108,7 +108,7 @@ jobs:
 
   graph_proxy_container:
     needs: [detect_files_changed, graph_proxy_code]
-    if: (startsWith(github.ref, 'refs/tags/graph-proxy@') || needs.detect_files_changed.outputs.graph_proxy == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: (startsWith(github.ref, 'refs/tags/graph-proxy@') || needs.detect_files_changed.outputs.graph_proxy == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && !startsWith(github.ref, 'refs/heads/release-please--')
     uses: ./.github/workflows/_graph_proxy_container.yaml
     permissions:
       contents: read
@@ -121,7 +121,7 @@ jobs:
 
   auth_broker_container:
     needs: [detect_files_changed, auth_broker_code]
-    if: (startsWith(github.ref, 'refs/tags/auth-broker@') || needs.detect_files_changed.outputs.auth_broker == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: (startsWith(github.ref, 'refs/tags/auth-broker@') || needs.detect_files_changed.outputs.auth_broker == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && !startsWith(github.ref, 'refs/heads/release-please--')
     uses: ./.github/workflows/_auth_broker_container.yaml
     permissions:
       contents: read
@@ -134,7 +134,7 @@ jobs:
 
   auth_gateway_container:
     needs: [detect_files_changed, auth_gateway_code]
-    if: (startsWith(github.ref, 'refs/tags/auth-gateway@') || needs.detect_files_changed.outputs.auth_gateway == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: (startsWith(github.ref, 'refs/tags/auth-gateway@') || needs.detect_files_changed.outputs.auth_gateway == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && !startsWith(github.ref, 'refs/heads/release-please--')
     uses: ./.github/workflows/_auth_gateway_container.yaml
     permissions:
       contents: read
@@ -147,7 +147,7 @@ jobs:
 
   identity_mapper_container:
     needs: detect_files_changed
-    if: (startsWith(github.ref, 'refs/tags/identity-mapper@') || needs.detect_files_changed.outputs.identity_mapper == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: (startsWith(github.ref, 'refs/tags/identity-mapper@') || needs.detect_files_changed.outputs.identity_mapper == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && !startsWith(github.ref, 'refs/heads/release-please--')
     uses: ./.github/workflows/_identity_mapper_container.yaml
     permissions:
       contents: read
@@ -166,7 +166,7 @@ jobs:
 
   dashboard_container:
     needs: [detect_files_changed, frontend_code]
-    if: (startsWith(github.ref, 'refs/tags/dashboard@') || needs.detect_files_changed.outputs.frontend == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    if: (startsWith(github.ref, 'refs/tags/dashboard@') || needs.detect_files_changed.outputs.frontend == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && !startsWith(github.ref, 'refs/heads/release-please--')
     uses: ./.github/workflows/_dashboard_container.yaml
     permissions:
       contents: read

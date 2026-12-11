@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.5](https://github.com/DiamondLightSource/workflows/compare/workflows-cli@v0.1.4...workflows-cli@v0.1.5) (2026-12-11)
+
+
+### Bug Fixes
+
+* **workflows-cli:** refactor workflow URL generation and add test ([479e9d6](https://github.com/DiamondLightSource/workflows/commit/479e9d6ab8ffeaca5704c415faa68374b87dbe34))
+
 ## [0.1.4](https://github.com/DiamondLightSource/workflows/compare/workflows-cli@v0.1.3...workflows-cli@v0.1.4) (2026-11-17)
 
 

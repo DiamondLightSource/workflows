@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.1.16](https://github.com/DiamondLightSource/workflows/compare/workflows-lib@v0.1.15...workflows-lib@v0.1.16) (2026-12-11)
+
+
+### Features
+
+* **template-filter:** add reusable template filter component ([ea0658e](https://github.com/DiamondLightSource/workflows/commit/ea0658e67024cedfef96c5d24cc864c60b5a64a3))
+
+
+### Bug Fixes
+
+* **template-filter:** resolve Storybook lint errors ([ea0658e](https://github.com/DiamondLightSource/workflows/commit/ea0658e67024cedfef96c5d24cc864c60b5a64a3))
+* **workflows-ui:** update frontend with graph proxy changes ([6828a82](https://github.com/DiamondLightSource/workflows/commit/6828a827bdb92e1bb9f7f0d27958dae23272148d))
+
 ## [0.1.15](https://github.com/DiamondLightSource/workflows/compare/workflows-lib@v0.1.14...workflows-lib@v0.1.15) (2026-11-17)
 
 ### Bug Fixes
