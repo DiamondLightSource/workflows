@@ -2,7 +2,7 @@ apiVersion: v2
 name: dashboard
 description: A dashboard for Diamond workflows
 type: application
-version: 0.3.41
+version: 0.3.42
 appVersion: 0.1.22
 dependencies:
   - name: common
