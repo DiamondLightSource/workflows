@@ -24,7 +24,7 @@ spec:
                 labels:
                   workflows.diamond.ac.uk/creator-posix-uid: "12345"
 
-    - name: no-uid-writes-empty-label
+    - name: no-identity-writes-empty-labels
       try:
         - apply:
             resource:
@@ -41,6 +41,7 @@ spec:
                 name: no-labels
                 labels:
                   workflows.diamond.ac.uk/creator-posix-uid: ""
+                  workflows.diamond.ac.uk/creator-fedid: ""
 
     - name: forged-label-with-trigger-is-overwritten
       try:
@@ -105,3 +106,46 @@ spec:
                 name: with-extra
                 labels:
                   workflows.diamond.ac.uk/creator-posix-uid: "98765"
+
+    - name: forged-fedid-without-extra-is-cleared
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: forged-fedid-no-extra
+                labels:
+                  workflows.diamond.ac.uk/creator-fedid: victim
+              spec: {}
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: forged-fedid-no-extra
+                labels:
+                  workflows.diamond.ac.uk/creator-fedid: ""
+
+    - name: forged-fedid-is-overwritten-by-extra
+      try:
+        - script:
+            content: |
+              kubectl create -n "$NAMESPACE" --as=test-user --as-group=system:masters \
+                --as-user-extra=workflows.diamond.ac.uk/fedid=abc12345 -f - <<'EOF'
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: forged-fedid-with-extra
+                labels:
+                  workflows.diamond.ac.uk/creator-fedid: victim
+              spec: {}
+              EOF
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: forged-fedid-with-extra
+                labels:
+                  workflows.diamond.ac.uk/creator-fedid: abc12345
