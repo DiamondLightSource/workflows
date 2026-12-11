@@ -1,0 +1,477 @@
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: protect-artifact-s3
+spec:
+  namespaceTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/managed-by: sessionspaces
+  steps:
+    - name: argo-executor-containers-are-allowed
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: argo-pod
+              spec:
+                initContainers:
+                  - name: init
+                    image: quay.io/argoproj/argoexec:v4.1.4
+                    volumeMounts:
+                      - name: artifact-s3
+                        mountPath: /argo/secret/artifact-s3
+                        readOnly: true
+                containers:
+                  - name: wait
+                    image: quay.io/argoproj/argoexec:v4.1.4
+                    volumeMounts:
+                      - name: artifact-s3
+                        mountPath: /argo/secret/artifact-s3
+                        readOnly: true
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                    env:
+                      - name: OTHER
+                        valueFrom:
+                          secretKeyRef:
+                            name: other-secret
+                            key: key
+                    volumeMounts:
+                      - name: other
+                        mountPath: /other
+                volumes:
+                  - name: artifact-s3
+                    secret:
+                      secretName: artifact-s3
+                      items:
+                        - key: access-key
+                          path: access-key
+                        - key: secret-key
+                          path: secret-key
+                  - name: other
+                    secret:
+                      secretName: other-secret
+
+    - name: secret-volume-under-another-name-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: renamed-volume
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                volumes:
+                  - name: renamed
+                    secret:
+                      secretName: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: user-container-mount-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: user-container-mount
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                    volumeMounts:
+                      - name: artifact-s3
+                        mountPath: /secret
+                volumes:
+                  - name: artifact-s3
+                    secret:
+                      secretName: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: user-container-env-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: user-container-env
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                    env:
+                      - name: SECRET_KEY
+                        valueFrom:
+                          secretKeyRef:
+                            name: artifact-s3
+                            key: secret-key
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: user-init-container-mount-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: user-init-container-mount
+              spec:
+                initContainers:
+                  - name: setup
+                    image: registry.k8s.io/pause:3.10
+                    volumeMounts:
+                      - name: artifact-s3
+                        mountPath: /secret
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                volumes:
+                  - name: artifact-s3
+                    secret:
+                      secretName: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: user-init-container-env-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: user-init-container-env
+              spec:
+                initContainers:
+                  - name: setup
+                    image: registry.k8s.io/pause:3.10
+                    env:
+                      - name: SECRET_KEY
+                        valueFrom:
+                          secretKeyRef:
+                            name: artifact-s3
+                            key: secret-key
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: argoexec-image-under-another-name-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: argoexec-image-main
+              spec:
+                containers:
+                  - name: main
+                    image: quay.io/argoproj/argoexec:v4.1.4
+                    volumeMounts:
+                      - name: artifact-s3
+                        mountPath: /secret
+                volumes:
+                  - name: artifact-s3
+                    secret:
+                      secretName: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: executor-names-are-exempt-only-in-their-own-list
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: wait-as-init-container
+              spec:
+                initContainers:
+                  - name: wait
+                    image: registry.k8s.io/pause:3.10
+                    volumeMounts:
+                      - name: artifact-s3
+                        mountPath: /secret
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                volumes:
+                  - name: artifact-s3
+                    secret:
+                      secretName: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: init-as-container
+              spec:
+                containers:
+                  - name: init
+                    image: registry.k8s.io/pause:3.10
+                    volumeMounts:
+                      - name: artifact-s3
+                        mountPath: /secret
+                volumes:
+                  - name: artifact-s3
+                    secret:
+                      secretName: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: executor-env-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: init-env
+              spec:
+                initContainers:
+                  - name: init
+                    image: quay.io/argoproj/argoexec:v4.1.4
+                    env:
+                      - name: SECRET_KEY
+                        valueFrom:
+                          secretKeyRef:
+                            name: artifact-s3
+                            key: secret-key
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: wait-envfrom
+              spec:
+                containers:
+                  - name: wait
+                    image: quay.io/argoproj/argoexec:v4.1.4
+                    envFrom:
+                      - secretRef:
+                          name: artifact-s3
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: user-container-envfrom-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: user-container-envfrom
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                    envFrom:
+                      - secretRef:
+                          name: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: user-init-container-envfrom-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: user-init-container-envfrom
+              spec:
+                initContainers:
+                  - name: setup
+                    image: registry.k8s.io/pause:3.10
+                    envFrom:
+                      - secretRef:
+                          name: artifact-s3
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: projected-secret-volume-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: projected-renamed
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                volumes:
+                  - name: credentials
+                    projected:
+                      sources:
+                        - secret:
+                            name: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: projected-artifact-s3
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                volumes:
+                  - name: artifact-s3
+                    projected:
+                      sources:
+                        - secret:
+                            name: artifact-s3
+            expect:
+              - check:
+                  ($error != null): true
+                  (contains($error, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: ephemeral-container-without-secret-is-allowed
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: ephemeral-allowed
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+        - script:
+            content: >-
+              kubectl patch pod ephemeral-allowed -n $NAMESPACE --subresource=ephemeralcontainers --type=strategic
+              -p '{"spec":{"ephemeralContainers":[{"name":"debug","image":"registry.k8s.io/pause:3.10"}]}}'
+
+    - name: ephemeral-container-mount-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: ephemeral-mount
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                volumes:
+                  - name: artifact-s3
+                    secret:
+                      secretName: artifact-s3
+        - script:
+            content: >-
+              kubectl patch pod ephemeral-mount -n $NAMESPACE --subresource=ephemeralcontainers --type=strategic
+              -p '{"spec":{"ephemeralContainers":[{"name":"debug","image":"registry.k8s.io/pause:3.10",
+              "volumeMounts":[{"name":"artifact-s3","mountPath":"/secret"}]}]}}'
+            check:
+              ($error != null): true
+              (contains($stderr, 'The artifact-s3 secret cannot be used by workflow pods')): true
+
+    - name: ephemeral-container-env-is-denied
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: ephemeral-env
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+        - script:
+            content: >-
+              kubectl patch pod ephemeral-env -n $NAMESPACE --subresource=ephemeralcontainers --type=strategic
+              -p '{"spec":{"ephemeralContainers":[{"name":"debug-env","image":"registry.k8s.io/pause:3.10",
+              "env":[{"name":"SECRET_KEY","valueFrom":{"secretKeyRef":{"name":"artifact-s3","key":"secret-key"}}}]}]}}'
+            check:
+              ($error != null): true
+              (contains($stderr, 'The artifact-s3 secret cannot be used by workflow pods')): true
+        - script:
+            content: >-
+              kubectl patch pod ephemeral-env -n $NAMESPACE --subresource=ephemeralcontainers --type=strategic
+              -p '{"spec":{"ephemeralContainers":[{"name":"debug-envfrom","image":"registry.k8s.io/pause:3.10",
+              "envFrom":[{"secretRef":{"name":"artifact-s3"}}]}]}}'
+            check:
+              ($error != null): true
+              (contains($stderr, 'The artifact-s3 secret cannot be used by workflow pods')): true
+---
+apiVersion: chainsaw.kyverno.io/v1alpha1
+kind: Test
+metadata:
+  name: protect-artifact-s3-outside-session-namespaces
+spec:
+  steps:
+    - name: pods-outside-session-namespaces-are-allowed
+      try:
+        - create:
+            resource:
+              apiVersion: v1
+              kind: Pod
+              metadata:
+                name: user-container-mount
+              spec:
+                containers:
+                  - name: main
+                    image: registry.k8s.io/pause:3.10
+                    volumeMounts:
+                      - name: artifact-s3
+                        mountPath: /secret
+                volumes:
+                  - name: artifact-s3
+                    secret:
+                      secretName: artifact-s3
