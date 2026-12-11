@@ -41,10 +41,6 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy | default "IfNotPresent" }}
           args:
             - serve
-            {{- if eq .Values.cluster "argus" }}
-            - --config
-            - /etc/auth-broker/config.yaml
-            {{- end }}
           ports:
             - name: http
               containerPort: {{ .Values.service.port }}
@@ -63,16 +59,9 @@ spec:
             periodSeconds: 5
           resources:
             {{- toYaml .Values.resources | nindent 12 }}
-          {{- if eq .Values.cluster "argus" }}
-          volumeMounts:
-            - name: config
-              mountPath: /etc/auth-broker
-              readOnly: true
-          {{- end }}
           env:
             - name: LOG_LEVEL
               value: "info"
-            {{- if ne .Values.cluster "argus" }}
             - name: WORKFLOWS_AUTH_BROKER_OIDC_PROVIDER_URL
               value: {{ .Values.authBrokerConfig.oidcProviderUrl | quote }}
             - name: WORKFLOWS_AUTH_BROKER_PORT
@@ -91,10 +80,3 @@ spec:
                 secretKeyRef:
                   name: {{ .Values.authBrokerConfig.clientSecretSecret.name }}
                   key: {{ .Values.authBrokerConfig.clientSecretSecret.key }}
-            {{- end }}
-      {{- if eq .Values.cluster "argus" }}
-      volumes:
-        - name: config
-          secret:
-            secretName: {{ .Values.authBrokerConfig.targetName | default (include "auth-broker.fullname" .) }}
-      {{- end }}

@@ -1,19 +1,10 @@
-# TODO: remove the argus-only refresh-token path (authBrokerConfig.targetName and
-# authBrokerConfig.config, configpolicy.yaml and the argus branches in deployment.yaml) once the
-# argus workflows-tokens-client secret is synced into the vcluster to switch production to the
-# impersonation auth-broker.
-cluster: argus
-
 replicas: 1
 
 image:
   registry: ""
   repository: ghcr.io/diamondlightsource/workflows-auth-broker
   tag: ""
-  # TODO: remove once the argus workflows-tokens-client secret is synced into the vcluster,
-  # to switch production to the impersonation auth-broker. Until then production keeps the
-  # refresh-token auth-broker.
-  digest: sha256:24c378ae885a421c65aa528edc98ec34069448dfc83a443df4d37aafe4b4f637 # v0.1.2
+  digest: ""
   pullPolicy: IfNotPresent
 
 service:
@@ -47,50 +38,3 @@ authBrokerConfig:
   clientSecretSecret:
     name: workflows-tokens-client
     key: client-secret
-
-  targetName: auth-broker-config
-
-  config:
-    oidc_provider_url: https://identity.diamond.ac.uk/realms/dls
-    port: 8080
-    graph_url: https://graph.diamond.ac.uk/
-
-    client_id:
-      name: workflows-cluster-client
-      key: client-id
-      namespace: workflows
-
-    client_secret:
-      name: workflows-cluster-client
-      key: client-secret
-      namespace: workflows
-
-    postgres_database: auth_service
-    postgres_hostname: workflows-postgresql-ha-pgpool.workflows.svc.cluster.local
-    postgres_port: 5432
-    postgres_pool_max_connections: 20
-    postgres_pool_min_connections: 1
-    postgres_pool_idle_timeout: 300
-    postgres_pool_max_lifetime: 1800
-    postgres_pool_connect_timeout: 10
-    postgres_pool_acquire_timeout: 10
-
-    postgres_user:
-      name: postgres-auth-service-password
-      key: username
-      namespace: workflows
-
-    postgres_password:
-      name: postgres-auth-service-password
-      key: password
-      namespace: workflows
-
-    encryption_public_key:
-      name: auth-keys
-      key: encryption_public_key
-      namespace: workflows
-
-    encryption_private_key:
-      name: auth-keys
-      key: encryption_private_key
-      namespace: workflows
