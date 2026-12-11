@@ -1,7 +1,7 @@
 import { getUseAuthGateway } from "./useAuthGateway";
 import { AuthState } from "@diamondlightsource/sci-react-ui";
 import { parseJwt } from "./coreUtils";
-import { JSONObject } from "../../types";
+import { JSONObject } from "workflows-ui";
 import { buildLoginUrl, baseGatewayUrl } from "./authUtils";
 
 export async function getKeycloak() {

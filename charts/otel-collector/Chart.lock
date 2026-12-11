@@ -1,9 +1,9 @@
 dependencies:
 - name: opentelemetry-collector
   repository: https://open-telemetry.github.io/opentelemetry-helm-charts
-  version: 0.180.0
+  version: 0.184.3
 - name: kube-state-metrics
   repository: https://prometheus-community.github.io/helm-charts
-  version: 9.0.1
-digest: sha256:5d1ab9857e2a02f6010a19e3c73b14e14cc004a2d1b6aab296c03000b32797bb
-generated: "2026-11-20T04:51:13.283076728Z"
+  version: 9.2.0
+digest: sha256:4791e85ed6289b88e3309e628648490137a0f3d48b98a9247bd3bb5e0bc3d892
+generated: "2026-12-11T10:12:11.322782607Z"

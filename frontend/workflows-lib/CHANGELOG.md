@@ -1,12 +1,24 @@
 # Changelog
 
-## [0.1.15](https://github.com/DiamondLightSource/workflows/compare/workflows-lib@v0.1.14...workflows-lib@v0.1.15) (2026-11-17)
+## [0.1.16](https://github.com/DiamondLightSource/workflows/compare/workflows-lib@v0.1.15...workflows-lib@v0.1.16) (2026-12-11)
+
+
+### Features
+
+* **template-filter:** add reusable template filter component ([ea0658e](https://github.com/DiamondLightSource/workflows/commit/ea0658e67024cedfef96c5d24cc864c60b5a64a3))
 
 
 ### Bug Fixes
 
-* **ci:** limit excessive vitest workers causing test timeouts ([8f3062a](https://github.com/DiamondLightSource/workflows/commit/8f3062a17d371e580617d2a02081ce7ff868598a))
-* **relay-workflows-lib,workflows-lib:** fix linter errors ([7d81823](https://github.com/DiamondLightSource/workflows/commit/7d8182394aecbba3003a94a3867a03f769b8c2f7))
+* **template-filter:** resolve Storybook lint errors ([ea0658e](https://github.com/DiamondLightSource/workflows/commit/ea0658e67024cedfef96c5d24cc864c60b5a64a3))
+* **workflows-ui:** update frontend with graph proxy changes ([6828a82](https://github.com/DiamondLightSource/workflows/commit/6828a827bdb92e1bb9f7f0d27958dae23272148d))
+
+## [0.1.15](https://github.com/DiamondLightSource/workflows/compare/workflows-lib@v0.1.14...workflows-lib@v0.1.15) (2026-11-17)
+
+### Bug Fixes
+
+- **ci:** limit excessive vitest workers causing test timeouts ([8f3062a](https://github.com/DiamondLightSource/workflows/commit/8f3062a17d371e580617d2a02081ce7ff868598a))
+- **relay-workflows-lib,workflows-lib:** fix linter errors ([7d81823](https://github.com/DiamondLightSource/workflows/commit/7d8182394aecbba3003a94a3867a03f769b8c2f7))
 
 ## [0.1.14](https://github.com/DiamondLightSource/workflows/compare/workflows-lib@v0.1.13...workflows-lib@v0.1.14) (2026-10-29)
 

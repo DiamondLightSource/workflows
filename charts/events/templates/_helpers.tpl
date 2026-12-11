@@ -144,3 +144,11 @@ Allows overriding it for multi-namespace deployments in combined charts.
 {{- define "argo-events.namespace" -}}
 {{- default .Release.Namespace .Values.namespaceOverride | trunc 63 | trimSuffix "-" -}}
 {{- end }}
+
+{{- define "events.prepareCaller" -}}
+prepare-and-submit-caller
+{{- end }}
+
+{{- define "events.prepareCallerTokenSecret" -}}
+{{ include "events.prepareCaller" . }}-token
+{{- end }}

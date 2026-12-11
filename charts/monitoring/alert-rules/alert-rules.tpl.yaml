@@ -659,7 +659,7 @@ groups:
     rules:
       - alert: PrometheusScrapeFailureWarning
         expr: |
-          up == 0
+          up{vcluster_loft_sh_fake_node!~"true"} == 0
         for: 5m
         labels:
           severity: warning
@@ -676,7 +676,7 @@ groups:
 
       - alert: PrometheusScrapeFailureCritical
         expr: |
-          up == 0
+          up{vcluster_loft_sh_fake_node!~"true"} == 0
         for: 15m
         labels:
           severity: critical
@@ -690,3 +690,28 @@ groups:
             Investigate target availability, exporter health, network connectivity,
             and scrape configuration.
           dashboard: "https://prometheus.workflows.diamond.ac.uk/targets"
+  - name: argo-events
+    rules:
+      - alert: EventProcessingFailed
+        expr: increase(argo_events_events_processing_failed_total[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Argo Events processing failures for {{`{{ $labels.eventsource_name }}`}}"
+          description: >-
+            EventSource "{{`{{ $labels.eventsource_name }}`}}"
+            (event "{{`{{ $labels.event_name }}`}}", namespace "{{`{{ $labels.namespace }}`}}")
+            had {{`{{ $value | humanize }}`}} failed event(s) in the last 5 minutes.
+
+      - alert: TriggerActionFailing
+        expr: |
+          increase(argo_events_action_failed_total[30m]) > 0
+          unless on ()
+          increase(argo_events_action_triggered_total[30m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Workflow submission from triggers is failing"
+          description: >-
+            {{`{{ $value | humanize }}`}} action trigger(s) failed in the last 15 minutes
+            and none succeeded, across all sensors.

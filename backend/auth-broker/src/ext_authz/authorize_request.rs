@@ -12,7 +12,7 @@ use crate::state::AuthBrokerState;
 
 use super::authz_error::AuthzError;
 use super::pod_identity::PodIdentity;
-use super::resolve_subject::resolve_subject;
+use super::resolve_fedid::{qualified_name, resolve_fedid};
 
 pub async fn authorize_request(
     State(state): State<Arc<AuthBrokerState>>,
@@ -49,31 +49,35 @@ async fn authorize_request_inner(
             ))
         })?;
 
-    if let Some(expected_uid) = &identity.pod_uid {
-        let actual_uid = pod.metadata.uid.as_deref().unwrap_or("");
-        if actual_uid != expected_uid.as_str() {
-            return Err(AuthzError::PodUidMismatch {
-                expected: expected_uid.clone(),
-                actual: actual_uid.to_owned(),
-            });
-        }
+    let pod_uid = pod
+        .metadata
+        .uid
+        .as_deref()
+        .ok_or_else(|| AuthzError::MissingPodUid(qualified_name(&pod.metadata)))?;
+
+    if let Some(expected_uid) = &identity.pod_uid
+        && pod_uid != expected_uid.as_str()
+    {
+        return Err(AuthzError::PodUidMismatch {
+            expected: expected_uid.clone(),
+            actual: pod_uid.to_owned(),
+        });
     }
 
-    let pod_uid = pod.metadata.uid.as_deref().unwrap_or("");
     let pod_key = format!(
         "{}/{}/{}",
         identity.pod_namespace, identity.pod_name, pod_uid
     );
-    let subject = match state.get_cached_subject(&pod_key).await {
+    let subject = match state.get_cached_fedid(&pod_key).await {
         Some(s) => s,
         None => {
-            let s = resolve_subject(&*state.k8s, &pod).await?;
-            state.set_cached_subject(pod_key, s.clone()).await;
+            let s = resolve_fedid(&*state.k8s, &pod).await?;
+            state.set_cached_fedid(pod_key, s.clone()).await;
             s
         }
     };
 
-    let access_token = state.get_or_refresh_token(&subject).await.map_err(|err| {
+    let access_token = state.get_or_issue_token(&subject).await.map_err(|err| {
         error!("ext_authz: token retrieval failed for subject={subject}: {err:?}");
         AuthzError::TokenValidation(format!("{err:?}"))
     })?;

@@ -10,6 +10,7 @@
   "include-v-in-tag": true,
   "tag-separator": "@",
   "separate-pull-requests": true,
+  "always-update": true,
   "bump-minor-pre-major": true,
   "bump-patch-for-minor-pre-major": true,
   "packages": {
@@ -59,16 +60,6 @@
         {
           "type": "yaml",
           "path": "/charts/auth-broker/Chart.yaml",
-          "jsonpath": "$.appVersion"
-        }
-      ]
-    },
-    "backend/sessionspaces": {
-      "release-type": "rust",
-      "extra-files": [
-        {
-          "type": "yaml",
-          "path": "/charts/sessionspaces/Chart.yaml",
           "jsonpath": "$.appVersion"
         }
       ]

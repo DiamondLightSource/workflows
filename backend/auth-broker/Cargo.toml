@@ -1,6 +1,6 @@
 [package]
 name = "auth-broker"
-version = "0.1.1"
+version = "0.2.0"
 edition = "2024"
 license-file = "../../LICENSE"
 
@@ -10,8 +10,6 @@ anyhow.workspace = true
 axum = { workspace = true, features = ["json"] }
 clap = { workspace = true, features = ["env"] }
 dotenvy.workspace = true
-reqwest.workspace = true
-serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["full"] }
@@ -26,8 +24,6 @@ dashmap = "6"
 [dev-dependencies]
 axum-test = {workspace = true}
 env_logger = { workspace = true }
-sea-orm = { workspace = true, features = ["sqlx-postgres", "sqlx-sqlite"] }
-migration = { version = "0.1.0", path = "../auth-core/migration" }
 testcontainers = { workspace = true }
 testcontainers-modules = { version = "0.15.0", features = ["k3s"] }
 http = "1.4.2"

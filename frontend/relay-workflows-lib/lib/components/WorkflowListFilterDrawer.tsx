@@ -12,7 +12,11 @@ import {
 import ClearIcon from "@mui/icons-material/Clear";
 import CloseIcon from "@mui/icons-material/Close";
 import { useState } from "react";
-import { WorkflowQueryFilter, WorkflowStatusBool } from "workflows-lib";
+import {
+  WorkflowQueryFilter,
+  WorkflowStatusKind,
+  convertStringToWorkflowStatusInput,
+} from "workflows-lib";
 import { graphql, useFragment } from "react-relay/hooks";
 import { WorkflowListFilterDrawerFragment$key } from "./__generated__/WorkflowListFilterDrawerFragment.graphql";
 
@@ -43,15 +47,19 @@ export function LabelValueRow({ label, value }: LabelValueRowProps) {
   );
 }
 
-function WorkflowStatusToString(status?: WorkflowStatusBool): string | null {
-  if (!status) return null;
+function WorkflowStatusToString(
+  statusList?: WorkflowStatusKind[],
+): string | undefined {
+  if (!statusList || statusList.length === 0) return undefined;
 
-  const result = Object.entries(status)
-    .filter(([, value]) => value === true)
-    .map(([key]) => key.charAt(0).toUpperCase() + key.slice(1))
+  return statusList
+    .map((status) => {
+      const lowerStatus = status.valueOf().toLowerCase();
+      const titleStatus =
+        lowerStatus.charAt(0).toUpperCase() + lowerStatus.slice(1);
+      return titleStatus;
+    })
     .join(", ");
-
-  return result.length > 0 ? result : null;
 }
 
 export function WorkflowListFilterDisplay({
@@ -59,7 +67,7 @@ export function WorkflowListFilterDisplay({
 }: {
   filter: WorkflowQueryFilter;
 }) {
-  const statusString = WorkflowStatusToString(filter.workflowStatusFilter);
+  const statusString = WorkflowStatusToString(filter.statuses);
   const creator = filter.creator;
   const template = filter.template;
   return (
@@ -130,20 +138,20 @@ export function WorkflowListFilterDrawer({
     validation: { valid: boolean; errors: Record<string, boolean> };
   } {
     const selectedValues = status.map((opt) => opt.value);
-
-    const workflowStatusFilter: WorkflowStatusBool | undefined =
-      selectedValues.length > 0
-        ? Object.fromEntries(
-            ["pending", "running", "succeeded", "failed", "error"]
-              .filter((k) => selectedValues.includes(k))
-              .map((k) => [k, true]),
-          )
-        : undefined;
+    let statuses: WorkflowStatusKind[] | undefined = [];
+    for (const selectedValue of selectedValues) {
+      const selectedWorkflowStatusInput =
+        convertStringToWorkflowStatusInput(selectedValue);
+      if (selectedWorkflowStatusInput !== undefined) {
+        statuses.push(selectedWorkflowStatusInput);
+      }
+    }
+    statuses = statuses.length === 0 ? undefined : statuses;
 
     const rawFilter = {
       creator,
       template,
-      workflowStatusFilter,
+      statuses,
     };
 
     const filter = normaliseFilter(rawFilter);

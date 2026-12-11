@@ -6,6 +6,13 @@ use crate::SubmitArgs;
 use crate::command_runner::get_command_factory;
 use crate::helm_integration::{ManifestType, helm_to_manifest};
 
+fn workflow_url(session: &str, workflow_name: &str, uid: &str) -> String {
+    format!(
+        "https://workflows.diamond.ac.uk/workflows/{}/{}:{}:{}",
+        session, session, workflow_name, uid
+    )
+}
+
 pub fn submit(args: SubmitArgs) {
     let result = match args.manifest_type {
         ManifestType::Manifest => submit_manifest(&args.file_path, &args.session, &args.parameters),
@@ -15,8 +22,9 @@ pub fn submit(args: SubmitArgs) {
     if let Ok((workflow_name, workflow_uid)) = result {
         match workflow_uid {
             Some(uid) => println!(
-                "Submitted Workflow {} to https://workflows.diamond.ac.uk/workflows/{}/{}:{}:{}",
-                workflow_name, args.session, args.session, workflow_name, uid
+                "Submitted Workflow {} to {}",
+                workflow_name,
+                workflow_url(&args.session, &workflow_name, &uid)
             ),
             None => eprintln!(
                 "Workflow {} was submitted successfully, but we couldn't generate a link \
@@ -251,5 +259,15 @@ mod tests {
 
         let expected_err = Some("Found more than one template in ./tests/charts/templates/workflow1.yaml. Templates can only be tested one at a time.".to_string());
         assert_eq!(expected_err, result);
+    }
+
+    #[test]
+    fn test_workflow_url() {
+        let url = super::workflow_url("md73575-22", "conditional-steps-gkwnc", "19563-test");
+
+        assert_eq!(
+            url,
+            "https://workflows.diamond.ac.uk/workflows/md73575-22/md73575-22:conditional-steps-gkwnc:19563-test"
+        );
     }
 }

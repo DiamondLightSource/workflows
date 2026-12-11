@@ -15,6 +15,7 @@ spec:
                 labels:
                   kueue.x-k8s.io/managed: "true"
               spec:
+                terminationGracePeriodSeconds: 0
                 containers:
                   - name: main
                     image: nginx
@@ -44,6 +45,7 @@ spec:
               metadata:
                 name: unmanaged-pod
               spec:
+                terminationGracePeriodSeconds: 0
                 containers:
                   - name: main
                     image: nginx
@@ -69,6 +71,7 @@ spec:
                 labels:
                   kueue.x-k8s.io/managed: "true"
               spec:
+                terminationGracePeriodSeconds: 0
                 containers:
                   - name: main
                     image: nginx
@@ -107,6 +110,7 @@ spec:
                 labels:
                   kueue.x-k8s.io/managed: "true"
               spec:
+                terminationGracePeriodSeconds: 0
                 containers:
                   - name: main
                     image: nginx
@@ -141,6 +145,7 @@ spec:
                 labels:
                   kueue.x-k8s.io/managed: "true"
               spec:
+                terminationGracePeriodSeconds: 0
                 containers:
                   - name: main
                     image: nginx
@@ -192,6 +197,7 @@ spec:
                 labels:
                   kueue.x-k8s.io/managed: "true"
               spec:
+                terminationGracePeriodSeconds: 0
                 initContainers:
                   - name: init
                     image: busybox
@@ -235,6 +241,7 @@ spec:
                 labels:
                   kueue.x-k8s.io/managed: "true"
               spec:
+                terminationGracePeriodSeconds: 0
                 containers:
                   - name: with-resources
                     image: nginx

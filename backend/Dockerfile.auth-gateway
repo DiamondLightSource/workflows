@@ -1,19 +1,24 @@
-FROM docker.io/library/rust:1.99.1-bookworm AS build
+FROM docker.io/library/rust:1.100.1-bookworm AS chef
+
+RUN cargo install cargo-chef@0.1.78 cargo-auditable@0.7.8 --locked
 
 WORKDIR /app
 
-RUN cargo install cargo-auditable
-COPY auth-core/Cargo.toml auth-core/
-COPY auth-core/migration/Cargo.toml auth-core/migration/
-COPY Cargo.toml Cargo.lock ./
+FROM chef AS planner
 
 COPY . .
 
-RUN touch --date @0 auth-gateway/src/main.rs \
-  && cargo build --release --package auth-gateway
+RUN cargo chef prepare --recipe-path recipe.json
 
-RUN touch auth-gateway/src/main.rs \
-  && cargo auditable build --release --package auth-gateway
+FROM chef AS build
+
+COPY --from=planner /app/recipe.json recipe.json
+
+RUN cargo chef cook --release --package auth-gateway --recipe-path recipe.json
+
+COPY . .
+
+RUN cargo auditable build --release --package auth-gateway
 
 FROM gcr.io/distroless/cc-debian12@sha256:e5d81ddde149641e2a9ba55be4545bc125c67de07508b03ba4c22e6eb0ded5aa AS deploy
 

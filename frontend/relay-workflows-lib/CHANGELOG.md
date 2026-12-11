@@ -1,20 +1,33 @@
 # Changelog
 
-## [0.1.19](https://github.com/DiamondLightSource/workflows/compare/relay-workflows-lib@v0.1.18...relay-workflows-lib@v0.1.19) (2026-11-17)
+## [0.1.20](https://github.com/DiamondLightSource/workflows/compare/relay-workflows-lib@v0.1.19...relay-workflows-lib@v0.1.20) (2026-12-11)
 
 
 ### Bug Fixes
 
-* **ci:** limit excessive vitest workers causing test timeouts ([8f3062a](https://github.com/DiamondLightSource/workflows/commit/8f3062a17d371e580617d2a02081ce7ff868598a))
-* **relay-workflows-lib,workflows-lib:** fix linter errors ([7d81823](https://github.com/DiamondLightSource/workflows/commit/7d8182394aecbba3003a94a3867a03f769b8c2f7))
+* **workflows-ui:** update frontend with graph proxy changes ([6828a82](https://github.com/DiamondLightSource/workflows/commit/6828a827bdb92e1bb9f7f0d27958dae23272148d))
 
 
 ### Dependencies
 
 * The following workspace dependencies were updated
   * dependencies
-    * @diamondlightsource/workflows-lib-shared bumped from ^0.1.1 to ^0.1.2
-    * workflows-lib bumped from ^0.1.14 to ^0.1.15
+    * @diamondlightsource/workflows-lib-shared bumped to 0.1.3
+    * workflows-lib bumped to 0.1.16
+
+## [0.1.19](https://github.com/DiamondLightSource/workflows/compare/relay-workflows-lib@v0.1.18...relay-workflows-lib@v0.1.19) (2026-11-17)
+
+### Bug Fixes
+
+- **ci:** limit excessive vitest workers causing test timeouts ([8f3062a](https://github.com/DiamondLightSource/workflows/commit/8f3062a17d371e580617d2a02081ce7ff868598a))
+- **relay-workflows-lib,workflows-lib:** fix linter errors ([7d81823](https://github.com/DiamondLightSource/workflows/commit/7d8182394aecbba3003a94a3867a03f769b8c2f7))
+
+### Dependencies
+
+- The following workspace dependencies were updated
+  - dependencies
+    - @diamondlightsource/workflows-lib-shared bumped from ^0.1.1 to ^0.1.2
+    - workflows-lib bumped from ^0.1.14 to ^0.1.15
 
 ## [0.1.18](https://github.com/DiamondLightSource/workflows/compare/relay-workflows-lib@v0.1.17...relay-workflows-lib@v0.1.18) (2026-10-29)
 

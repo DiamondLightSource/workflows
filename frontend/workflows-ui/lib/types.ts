@@ -35,19 +35,20 @@ export interface TaskNode extends Task {
   children?: TaskNode[];
 }
 
-export type WorkflowStatus =
-  | "Unknown"
-  | "WorkflowPendingStatus"
-  | "WorkflowRunningStatus"
-  | "WorkflowSucceededStatus"
-  | "WorkflowFailedStatus"
-  | "WorkflowErroredStatus";
+export enum WorkflowStatusKind {
+  Pending = "PENDING",
+  Running = "RUNNING",
+  Succeeded = "SUCCEEDED",
+  Failed = "FAILED",
+  Error = "ERROR",
+  Unknown = "UNKNOWN",
+}
 
 export interface Workflow {
   name: string;
   id: string;
   instrumentSession: Visit;
-  status: WorkflowStatus;
+  status: WorkflowStatusKind;
   creator: string;
   submittedTime?: string;
 }
@@ -67,34 +68,20 @@ export interface Template {
   source?: TemplateSource;
 }
 
-export interface WorkflowQueryFilter {
-  creator?: string;
-  template?: string;
-  workflowStatusFilter?: WorkflowStatusBool;
-}
-
 export enum ScienceGroup {
   MX = "MX",
-  Examples = "EXAMPLES",
-  MagneticMaterials = "MAGNETIC_MATERIALS",
-  CondensedMatter = "CONDENSED_MATTER",
-  Imaging = "IMAGING",
-  BioCryoImaging = "BIO_CRYO_IMAGING",
-  Surfaces = "SURFACES",
-  Crystallography = "CRYSTALLOGRAPHY",
-  Spectroscopy = "SPECTROSCOPY",
+  Examples = "Examples",
+  MagneticMaterials = "Magnetic Materials",
+  CondensedMatter = "Soft Condensed Matter",
+  Imaging = "Imaging and Microscopy",
+  BioCryoImaging = "Biological Cryo-Imaging",
+  Surfaces = "Structures and Surfaces",
+  Crystallography = "Crystallography",
+  Spectroscopy = "Spectroscopy",
 }
 
 export interface WorkflowTemplatesFilter {
   scienceGroup?: ScienceGroup[];
-}
-
-export interface WorkflowStatusBool {
-  pending?: boolean;
-  running?: boolean;
-  succeeded?: boolean;
-  failed?: boolean;
-  error?: boolean;
 }
 
 export interface SubmissionSuccessMessage {
