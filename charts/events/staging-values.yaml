@@ -7,6 +7,16 @@ eventSources:
         host: i15-1-rabbitmq-daq.diamond.ac.uk
         port: 61613
         destination: /queue/public.worker.event.staging-workflows
+    - beamline: i15-1
+      name: i15-1-gda
+      triggerSourceName: i15-1-gda
+      eventName: i15-1-gda-message
+      stompConfig:
+        user: guest
+        password: guest
+        host: p46-rabbitmq-daq.diamond.ac.uk
+        port: 61613
+        destination: /topic/gda.messages.scan
     - beamline: b01-1
       stompConfig:
         user: guest

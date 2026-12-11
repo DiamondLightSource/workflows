@@ -23,9 +23,12 @@ spec:
 apiVersion: argoproj.io/v1alpha1
 kind: EventSource
 metadata:
-  name: {{ $genericEventSource.beamline }}
+  name: {{ default $genericEventSource.beamline $genericEventSource.name }}
   labels:
     workflows.diamond.ac.uk/beamline: {{ $genericEventSource.beamline }}
+    {{- with $genericEventSource.triggerSourceName }}
+    workflows.diamond.ac.uk/event-source: {{ . | quote }}
+    {{- end }}
 spec:
   generic:
     {{- default (printf "%s-message" $genericEventSource.beamline) $genericEventSource.eventName | nindent 4 }}:

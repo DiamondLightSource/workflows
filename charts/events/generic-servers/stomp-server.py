@@ -165,18 +165,21 @@ class _StompListener(stomp.ConnectionListener):
         logging.debug("%s: Message received: %s", self.config.host, frame.body)
         if isinstance(frame.body, str):
             messageJson = json.loads(frame.body)
+            message_status = messageJson.get("status")
             message_type = messageJson.get("name")
-            if message_type == "start":
+
+            if message_status == "STARTED":
+                self.q.put(frame.body)
+            elif message_type == "start":
                 self._add_start_message(messageJson)
                 self.q.put(frame.body)
             elif message_type == "stop":
                 matched_message = self._merge_stop_with_start(messageJson)
                 if matched_message:
                     self.q.put(json.dumps(matched_message))
-
             else:
                 logging.debug(
-                    f"{self.config.host}: Unsupported message type: {message_type}"
+                    f"{self.config.host}: Unsupported message type: {message_type or message_status}"
                 )
 
     def on_heartbeat(self) -> None:
