@@ -340,6 +340,7 @@ class Controller(BaseHTTPRequestHandler):
   def customize(self, parent: dict) -> list[ResourceRule]:
 
     beamline: str | None = parent.get("metadata", {}).get("labels", {}).get("workflows.diamond.ac.uk/beamline")
+    eventSource: str | None = parent.get("metadata", {}).get("labels", {}).get("workflows.diamond.ac.uk/event-source")
     sourceTypes: list[str] = list(parent.get("spec", {}).keys())
 
     if not sourceTypes or not beamline:
@@ -356,7 +357,10 @@ class Controller(BaseHTTPRequestHandler):
           "operator": "In",
           "values": sourceTypes
         }],
-        "matchLabels": {"workflows.diamond.ac.uk/beamline": beamline}
+        "matchLabels": {
+            "workflows.diamond.ac.uk/beamline": beamline,
+            **({"workflows.diamond.ac.uk/event-source": eventSource} if eventSource else {})
+        }
       }
     }]
 
