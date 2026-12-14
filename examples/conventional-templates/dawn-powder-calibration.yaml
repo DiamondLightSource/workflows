@@ -90,7 +90,7 @@ spec:
       - name: fixparam
         value: ""
       - name: fixvalue
-        value: 0
+        value: "0"
 
   templates:
   - name: calibration-entry

@@ -11,7 +11,7 @@ spec:
   arguments:
     parameters:
       - name: size
-        value: 1024
+        value: "1024"
   volumeClaimTemplates:
     - metadata:
         name: tmpdir
@@ -40,7 +40,7 @@ spec:
       inputs:
         parameters:
           - name: size
-            value: 1024
+            value: "1024"
       script:
         image: pytorch/pytorch
         volumeMounts:
