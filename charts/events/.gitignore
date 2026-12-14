@@ -1,1 +1,3 @@
 charts/*.tgz
+.venv/
+__pycache__/
