@@ -1,5 +1,6 @@
 import { workflowTemplateQuery } from "../apollo/queries/workflowTemplate";
 import { submitWorkflowTemplateMutation } from "../apollo/mutations/submitWorkflowTemplate";
+import { workflowListQuery } from "../apollo/queries/WorkflowList";
 
 export const workflowTemplateMock = {
   request: {
@@ -71,6 +72,7 @@ import { templateListQuery } from "../apollo/queries/TemplateListQuery";
 import {
   ScienceGroup,
   TemplateListQueryVariables,
+  WorkflowListQuery,
 } from "./__generated__/graphql";
 interface Template {
   title: string | null;
@@ -161,4 +163,88 @@ export const getTemplatesMock = {
     };
   },
   maxUsageCount: Number.POSITIVE_INFINITY,
+};
+
+export const workflowsData: WorkflowListQuery = {
+  workflows: {
+    __typename: "WorkflowConnection",
+    nodes: [
+      {
+        __typename: "Workflow",
+        name: "workflow-1",
+        creator: { __typename: "WorkflowCreator", creatorId: "wvq67617" },
+        status: { __typename: "WorkflowPendingStatus" },
+      },
+      {
+        __typename: "Workflow",
+        name: "workflow-2",
+        creator: { __typename: "WorkflowCreator", creatorId: "wvq67617" },
+        status: {
+          __typename: "WorkflowRunningStatus",
+          startTime: new Date(2026, 10, 19, 17, 55).toString(),
+        },
+      },
+      {
+        __typename: "Workflow",
+        name: "workflow-2",
+        creator: { __typename: "WorkflowCreator", creatorId: "wvq67617" },
+        status: {
+          __typename: "WorkflowFailedStatus",
+          startTime: new Date(2026, 10, 13, 13, 55).toString(),
+        },
+      },
+      {
+        __typename: "Workflow",
+        name: "workflow-2",
+        creator: { __typename: "WorkflowCreator", creatorId: "wvq67617" },
+        status: {
+          __typename: "WorkflowSucceededStatus",
+          startTime: new Date(2026, 6, 19, 17, 55).toString(),
+        },
+      },
+      {
+        __typename: "Workflow",
+        name: "workflow-2",
+        creator: { __typename: "WorkflowCreator", creatorId: "wvq67617" },
+        status: {
+          __typename: "WorkflowSucceededStatus",
+          startTime: new Date(2026, 3, 12, 2, 52).toString(),
+        },
+      },
+      {
+        __typename: "Workflow",
+        name: "workflow-2",
+        creator: { __typename: "WorkflowCreator", creatorId: "wvq67617" },
+        status: {
+          __typename: "WorkflowSucceededStatus",
+          startTime: new Date(2026, 3, 12, 2, 52).toString(),
+        },
+      },
+      {
+        __typename: "Workflow",
+        name: "workflow-2",
+        creator: { __typename: "WorkflowCreator", creatorId: "wvq67617" },
+        status: {
+          __typename: "WorkflowSucceededStatus",
+          startTime: new Date(2026, 3, 12, 2, 52).toString(),
+        },
+      },
+    ],
+  },
+};
+
+export const workflowListMock = {
+  request: {
+    query: workflowListQuery,
+    variables: {
+      visit: {
+        proposalCode: "ks",
+        proposalNumber: 10000,
+        number: 1,
+      },
+    },
+  },
+  result: {
+    data: workflowsData,
+  },
 };
