@@ -139,7 +139,23 @@ postgresql-ha:
       repository: bitnamilegacy/postgresql-repmgr
 
     existingSecret: postgres-passwords
-    initdbScriptsSecret: postgres-initdb-script
+    extraEnvVars:
+      - name: ARGO_WORKFLOWS_DB_USERNAME
+        valueFrom:
+          secretKeyRef:
+            name: postgres-argo-workflows-password
+            key: username
+      - name: ARGO_WORKFLOWS_DB_PASSWORD
+        valueFrom:
+          secretKeyRef:
+            name: postgres-argo-workflows-password
+            key: password
+    initdbScripts:
+      init.sql: |
+        \getenv argo_user ARGO_WORKFLOWS_DB_USERNAME
+        \getenv argo_password ARGO_WORKFLOWS_DB_PASSWORD
+        CREATE USER :"argo_user" WITH PASSWORD :'argo_password';
+        CREATE DATABASE argo_workflows OWNER :"argo_user";
     podAntiAffinityPreset: hard
     maxConnections: 200
 
@@ -156,7 +172,17 @@ postgresql-ha:
       repository: bitnamilegacy/pgpool
 
     existingSecret: pgpool-passwords
-    customUsersSecret: postgres-application-passwords
+    extraEnvVars:
+      - name: PGPOOL_POSTGRES_CUSTOM_USERS
+        valueFrom:
+          secretKeyRef:
+            name: postgres-argo-workflows-password
+            key: username
+      - name: PGPOOL_POSTGRES_CUSTOM_PASSWORDS
+        valueFrom:
+          secretKeyRef:
+            name: postgres-argo-workflows-password
+            key: password
 
     numInitChildren: 160
     maxPool: 1
