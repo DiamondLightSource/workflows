@@ -41,7 +41,7 @@ grafana:
       enabled: true
       client_id: $__file{/etc/secrets/oauth_provider/client-id}
       client_secret: $__file{/etc/secrets/oauth_provider/client-secret}
-      scopes: openid profile email offline_access
+      scopes: openid profile email
       auth_url: https://identity.diamond.ac.uk/realms/dls/protocol/openid-connect/auth
       token_url: https://identity.diamond.ac.uk/realms/dls/protocol/openid-connect/token
       api_url: https://identity.diamond.ac.uk/realms/dls/protocol/openid-connect/userinfo
