@@ -181,7 +181,6 @@ vcluster:
             "/s3-artifact": "workflows/artifact-s3"
             "/postgres-passwords": "workflows/postgres-passwords"
             "/postgres-argo-workflows-password": "workflows/postgres-argo-workflows-password"
-            "/postgres-auth-service-password": "workflows/postgres-auth-service-password"
             "/rclone-config": "workflows/rclone-config"
             "/graph-proxy-k6-auth": "k6/graph-proxy-k6-auth"
             "/auth-keys": "workflows/auth-keys"
