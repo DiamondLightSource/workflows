@@ -21,6 +21,7 @@ jobs:
       sessionspaces_controller: ${{ steps.filter.outputs.sessionspaces_controller }}
       frontend: ${{ steps.filter.outputs.frontend }}
       identity_mapper: ${{ steps.filter.outputs.identity_mapper }}
+      events: ${{ steps.filter.outputs.events }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -57,6 +58,9 @@ jobs:
               - '.github/workflows/**'
             identity_mapper:
               - 'backend/identity-mapper/**'
+              - '.github/workflows/**'
+            events:
+              - 'charts/events/**'
               - '.github/workflows/**'
 
   helm_lint:
@@ -126,6 +130,11 @@ jobs:
     needs: detect_files_changed
     if: needs.detect_files_changed.outputs.identity_mapper == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     uses: ./.github/workflows/_identity_mapper_code.yaml
+
+  events_code:
+    needs: detect_files_changed
+    if: needs.detect_files_changed.outputs.events == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    uses: ./.github/workflows/_events_code.yaml
 
   identity_mapper_container:
     needs: detect_files_changed
