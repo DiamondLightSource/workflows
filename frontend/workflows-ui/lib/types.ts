@@ -84,6 +84,34 @@ export interface WorkflowTemplatesFilter {
   scienceGroup?: ScienceGroup[];
 }
 
+export enum WorkflowLabelSelectorOperator {
+  EQ = "is",
+  NE = "is not",
+  IN = "one of",
+  NOT_IN = "not one of",
+  EXISTS = "has label",
+  DOES_NOT_EXIST = "does not have label",
+}
+
+export interface LabelSelector {
+  key: string;
+  operator: WorkflowLabelSelectorOperator;
+  values: string[];
+}
+
+export interface WorkflowParameterFilter {
+  parameterName: string;
+  value: string;
+}
+
+export interface WorkflowFilter {
+  template: string;
+  creator: string;
+  workflowStatusFilter: WorkflowStatusKind[];
+  labelSelectors: LabelSelector[];
+  parameters: WorkflowParameterFilter[];
+}
+
 export interface SubmissionSuccessMessage {
   type: "success";
   message: string;
