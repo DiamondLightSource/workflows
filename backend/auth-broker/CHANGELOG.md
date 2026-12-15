@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.1](https://github.com/DiamondLightSource/workflows/compare/auth-broker@v0.2.0...auth-broker@v0.2.1) (2026-12-15)
+
+
+### Features
+
+* **auth-gateway:** remove legacy auth-gateway package ([eea6d4f](https://github.com/DiamondLightSource/workflows/commit/eea6d4f7d73596da30855997042174c0793d2495))
+
 ## [0.2.0](https://github.com/DiamondLightSource/workflows/compare/auth-broker@v0.1.2...auth-broker@v0.2.0) (2026-12-09)
 
 
