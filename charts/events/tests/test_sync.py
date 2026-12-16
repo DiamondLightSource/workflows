@@ -9,6 +9,7 @@ import pytest
 import sync
 
 TRIGGERS = "Trigger.workflows.diamond.ac.uk/v1alpha1"
+TRIGGER_UID = "6f1c2b9e-4a7d-4e2b-9c1a-3d5e7f9a1b2c"
 PREPARE_SERVICE_URL = "http://sessionspaces-prepare.events.svc/prepare-and-submit"
 CALLER_TOKEN_SECRET = "prepare-and-submit-caller-token"
 
@@ -78,6 +79,7 @@ def trigger(
         "metadata": {
             "name": name,
             "namespace": namespace,
+            "uid": TRIGGER_UID,
             "labels": {
                 "workflows.diamond.ac.uk/source": "message-bus",
                 "workflows.diamond.ac.uk/beamline": "b01-1",
@@ -396,17 +398,22 @@ def test_prepare_service_trigger_posts_event_to_prepare_and_submit(
 
 
 @pytest.mark.usefixtures("prepare_service_mode")
-def test_prepare_service_payload_describes_workflow(controller: str) -> None:
-    payload = trigger_of(controller, trigger())["template"]["http"]["payload"]
+def test_prepare_service_payload_references_trigger_and_event(
+    controller: str,
+) -> None:
+    payload = trigger_of(controller, trigger(namespace="cm12345-1"))["template"][
+        "http"
+    ]["payload"]
 
     assert {p["dest"]: p["src"] for p in payload} == {
+        "trigger.namespace": {"dependencyName": "visr-trigger", "value": "cm12345-1"},
+        "trigger.name": {"dependencyName": "visr-trigger", "value": "visr-trigger"},
+        "trigger.uid": {"dependencyName": "visr-trigger", "value": TRIGGER_UID},
+        "eventId": {"dependencyName": "visr-trigger", "contextKey": "id"},
         "namespace": {
             "dependencyName": "visr-trigger",
             "dataKey": "body.doc.instrument_session",
         },
-        "eventId": {"dependencyName": "visr-trigger", "contextKey": "id"},
-        "template": {"dependencyName": "visr-trigger", "value": "visr-reconstruction"},
-        "posixuid": {"dependencyName": "visr-trigger", "value": "1234"},
         "parameters.0.name": {
             "dependencyName": "visr-trigger",
             "value": "input-file-name",
@@ -423,33 +430,7 @@ def test_prepare_service_payload_describes_workflow(controller: str) -> None:
             "dependencyName": "visr-trigger",
             "value": "/dls/b01-1/data",
         },
-        "sub": {"dependencyName": "visr-trigger", "value": "abc12345"},
-        "creator": {"dependencyName": "visr-trigger", "value": "jane"},
     }
-
-
-@pytest.mark.usefixtures("prepare_service_mode")
-@pytest.mark.parametrize(
-    ("creator_labels", "creator"),
-    [
-        ({"workflows.diamond.ac.uk/creator-fedid": "abc12345"}, "abc12345"),
-        ({}, "Unknown"),
-    ],
-    ids=["fedid", "unknown"],
-)
-def test_prepare_service_creator_falls_back(
-    controller: str, creator_labels: dict[str, str], creator: str
-) -> None:
-    labels = {"workflows.diamond.ac.uk/source": "message-bus", **creator_labels}
-
-    payload = trigger_of(controller, trigger(labels=labels))["template"]["http"][
-        "payload"
-    ]
-
-    destinations = {p["dest"]: p["src"] for p in payload}
-    assert destinations["creator"]["value"] == creator
-    assert "posixuid" not in destinations
-    assert "sub" not in destinations
 
 
 @pytest.mark.parametrize("mode", ["argo_workflow_mode", "prepare_service_mode"])

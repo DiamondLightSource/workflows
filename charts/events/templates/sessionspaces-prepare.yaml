@@ -27,15 +27,23 @@ kind: ClusterRole
 metadata:
   name: sessionspaces-preparer
 rules:
-  - apiGroups: [argoproj.io]
-    resources: [workflows]
-    verbs: [create]
   - apiGroups: [workflows.diamond.ac.uk]
     resources: [sessionspaces]
     verbs: [create]
   - apiGroups: [authentication.k8s.io]
     resources: [tokenreviews]
     verbs: [create]
+  - apiGroups: [workflows.diamond.ac.uk]
+    resources: [triggers]
+    verbs: [get]
+  - apiGroups: [""]
+    resources: [users]
+    verbs: [impersonate]
+  - apiGroups: [authentication.k8s.io]
+    resources:
+      - userextras/workflows.diamond.ac.uk/fedid
+      - userextras/workflows.diamond.ac.uk/posixuid
+    verbs: [impersonate]
 
 ---
 apiVersion: rbac.authorization.k8s.io/v1
@@ -101,6 +109,8 @@ spec:
               value: http://sessionspaces-controller-api.kube-system.svc:8081/prepare
             - name: ALLOWED_CALLER
               value: system:serviceaccount:{{ .Release.Namespace }}:{{ include "events.prepareCaller" . }}
+            - name: OIDC_ISSUER
+              value: {{ .Values.prepareService.oidcIssuer }}
           volumeMounts:
             - name: hooks
               mountPath: /hooks
