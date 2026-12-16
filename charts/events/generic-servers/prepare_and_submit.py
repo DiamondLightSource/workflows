@@ -223,8 +223,8 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
-    def log_message(self, fmt, *args):  # noqa: A003 - stdlib hook, keep signatures
-        sys.stderr.write(f"[{self.log_date_time_string()}] {fmt % args}\n")
+    def log_message(self, format, *args):  # noqa: A002 - stdlib hook, keep signatures
+        sys.stderr.write(f"[{self.log_date_time_string()}] {format % args}\n")
 
 
 def main():

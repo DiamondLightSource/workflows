@@ -4,8 +4,8 @@ description: >-
   Token broker service that validates pod identity via Kubernetes TokenReview
   and serves OIDC access tokens
 type: application
-version: 1.0.0
-appVersion: 0.2.0
+version: 1.0.1
+appVersion: 0.2.1
 dependencies:
   - name: common
     version: 2.41.0

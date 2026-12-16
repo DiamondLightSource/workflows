@@ -93,3 +93,11 @@ groups:
         repoURL: https://github.com/DiamondLightSource/spectroscopy-workflows
         path: demos
         sourceType: helm
+  - name: soft-condensed-matter
+    enabled: true
+    permittedRepos: []
+    apps:
+      - name: soft-condensed-matter
+        repoURL: https://github.com/DiamondLightSource/saxs-workflows
+        path: b21_workflows
+        sourceType: helm

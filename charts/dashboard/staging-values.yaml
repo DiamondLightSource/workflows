@@ -19,25 +19,6 @@ ingress:
           service:
             name: dashboard
             port: 80
-        - path: /api
-          pathType: Prefix
-          service:
-            name: auth-gateway
-            port: 80
-        - path: /auth
-          pathType: Prefix
-          service:
-            name: auth-gateway
-            port: 80
   tls: true
   secretName: dashboard-tls-cert
   host: staging.workflows.diamond.ac.uk
-authGateway:
-  enabled: false
-  graphUrl: https://staging.workflows.diamond.ac.uk/graphql
-  configuration:
-    secretName: auth-gateway-config
-    config:
-      oidc_provider_url: https://identity-test.diamond.ac.uk/realms/dls
-      callback_url: https://staging.workflows.diamond.ac.uk/auth/callback
-      callback_default_return_to_url: https://staging.workflows.diamond.ac.uk

@@ -1,0 +1,40 @@
+[project]
+name = "events-generic-servers"
+version = "0.1.0"
+description = "Unit tests for the events chart's generic servers"
+requires-python = ">=3.13"
+dependencies = [
+    "deepmerge>=2.0",
+    "expiringdict>=1.2.2",
+    "grpcio>=1.76.0",
+    "grpcio-tools>=1.76.0",
+    "pydantic>=2.0",
+    "stomp.py>=8.2.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+    "pyyaml>=6.0.3",
+    "ruff>=0.15.13",
+    "ty>=1.4.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+select = ["ALL"]
+ignore = ["N806", "D203", "D213", "D106", "S104", "D101", "D103", "D102", "COM812", "RET504", "C901"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = [
+    "S101", "D100", "D103", "D105", "D107", "INP001", "PLR2004", "SLF001",
+    "ARG001", "ARG002", "EM101", "CPY001", "S105", "S106", "S107", "S310",
+]
+
+[tool.ty.environment]
+extra-paths = ["generic-servers", "hooks", "tests"]
+
+[tool.ty.analysis]
+allowed-unresolved-imports = ["generic_pb2", "generic_pb2_grpc"]

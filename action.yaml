@@ -29,7 +29,7 @@ runs:
     - name: Install Workflows CLI
       shell: bash
       run: |
-        curl -OL https://github.com/DiamondLightSource/workflows/releases/download/workflows-cli%40v0.1.1/workflows-cli.zip
+        curl -OL https://github.com/DiamondLightSource/workflows/releases/download/workflows-cli%40v0.1.3/workflows-cli.zip
         unzip workflows-cli.zip
         mv workflows /usr/local/bin/workflows
 
