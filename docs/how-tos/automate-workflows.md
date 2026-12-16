@@ -3,7 +3,11 @@
 Before automated processing can be set up, the beamline needs to be set up as a source. This must be done by the Workflows team - contact us on Slack at [#workflows](https://diamondlightsource.slack.com/archives/C08NYJSGMFD). Currently supported beamlines:
 
 - b01-1
+- i08
+- i11
 - i15-1
+- p51
+- p99
 
 Once a beamline is supported as a source of events, it can be used in ClusterTriggerTemplates.
 
