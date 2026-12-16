@@ -17,11 +17,11 @@ jobs:
       pull-requests: read
     outputs:
       auth_broker: ${{ steps.filter.outputs.auth_broker }}
-      auth_gateway: ${{ steps.filter.outputs.auth_gateway }}
       graph_proxy: ${{ steps.filter.outputs.graph_proxy }}
       sessionspaces_controller: ${{ steps.filter.outputs.sessionspaces_controller }}
       frontend: ${{ steps.filter.outputs.frontend }}
       identity_mapper: ${{ steps.filter.outputs.identity_mapper }}
+      events: ${{ steps.filter.outputs.events }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -43,10 +43,6 @@ jobs:
               - *backend_workspace
               - *auth_core
               - 'backend/auth-broker/**'
-            auth_gateway:
-              - *backend_workspace
-              - *auth_core
-              - 'backend/auth-gateway/**'
             graph_proxy:
               - *backend_workspace
               - *auth_core
@@ -62,6 +58,9 @@ jobs:
               - '.github/workflows/**'
             identity_mapper:
               - 'backend/identity-mapper/**'
+              - '.github/workflows/**'
+            events:
+              - 'charts/events/**'
               - '.github/workflows/**'
 
   helm_lint:
@@ -127,23 +126,15 @@ jobs:
       contents: read
       packages: write
 
-  auth_gateway_code:
-    # Deduplicate jobs from pull requests and branch pushes within the same repo.
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
-    uses: ./.github/workflows/_auth_gateway_code.yaml
-
-  auth_gateway_container:
-    needs: [detect_files_changed, auth_gateway_code]
-    if: (startsWith(github.ref, 'refs/tags/auth-gateway@') || needs.detect_files_changed.outputs.auth_gateway == 'true') && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository) && !startsWith(github.ref, 'refs/heads/release-please--')
-    uses: ./.github/workflows/_auth_gateway_container.yaml
-    permissions:
-      contents: read
-      packages: write
-
   identity_mapper_code:
     needs: detect_files_changed
     if: needs.detect_files_changed.outputs.identity_mapper == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     uses: ./.github/workflows/_identity_mapper_code.yaml
+
+  events_code:
+    needs: detect_files_changed
+    if: needs.detect_files_changed.outputs.events == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
+    uses: ./.github/workflows/_events_code.yaml
 
   identity_mapper_container:
     needs: detect_files_changed

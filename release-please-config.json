@@ -44,16 +44,6 @@
         }
       ]
     },
-    "backend/auth-gateway": {
-      "release-type": "rust",
-      "extra-files": [
-        {
-          "type": "yaml",
-          "path": "/charts/dashboard/values.yaml",
-          "jsonpath": "$.authGateway.image.tag"
-        }
-      ]
-    },
     "backend/auth-broker": {
       "release-type": "rust",
       "extra-files": [

@@ -1,0 +1,61 @@
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ .Release.Name }}-protect-artifact-s3
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["pods", "pods/ephemeralcontainers"]
+  variables:
+    - name: initContainers
+      expression: object.spec.?initContainers.orValue([])
+    - name: ephemeralContainers
+      expression: object.spec.?ephemeralContainers.orValue([])
+    - name: nonExecutorContainers
+      expression: >-
+        object.spec.containers.filter(c, c.name != 'wait') +
+        variables.initContainers.filter(c, c.name != 'init')
+    - name: envs
+      expression: >-
+        (object.spec.containers + variables.initContainers).map(c, c.?env.orValue([])) +
+        variables.ephemeralContainers.map(c, c.?env.orValue([]))
+    - name: envFroms
+      expression: >-
+        (object.spec.containers + variables.initContainers).map(c, c.?envFrom.orValue([])) +
+        variables.ephemeralContainers.map(c, c.?envFrom.orValue([]))
+    - name: nonExecutorMounts
+      expression: >-
+        variables.nonExecutorContainers.map(c, c.?volumeMounts.orValue([])) +
+        variables.ephemeralContainers.map(c, c.?volumeMounts.orValue([]))
+  validations:
+    - expression: >-
+        object.spec.?volumes.orValue([]).all(v,
+          (v.name == 'artifact-s3' || v.?secret.?secretName.orValue('') != 'artifact-s3') &&
+          v.?projected.?sources.orValue([]).all(s, s.?secret.?name.orValue('') != 'artifact-s3'))
+      message: The artifact-s3 secret cannot be used by workflow pods
+      reason: Forbidden
+    - expression: >-
+        variables.envs.all(env, env.all(e, e.?valueFrom.?secretKeyRef.?name.orValue('') != 'artifact-s3')) &&
+        variables.envFroms.all(envFrom, envFrom.all(e, e.?secretRef.?name.orValue('') != 'artifact-s3'))
+      message: The artifact-s3 secret cannot be used by workflow pods
+      reason: Forbidden
+    - expression: >-
+        variables.nonExecutorMounts.all(mounts, mounts.all(m, m.name != 'artifact-s3'))
+      message: The artifact-s3 secret cannot be used by workflow pods
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Release.Name }}-protect-artifact-s3
+spec:
+  policyName: {{ .Release.Name }}-protect-artifact-s3
+  validationActions: [Deny]
+  matchResources:
+    namespaceSelector:
+      matchLabels:
+        app.kubernetes.io/managed-by: sessionspaces

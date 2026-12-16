@@ -93,7 +93,6 @@ vcluster:
             "/postgres-passwords": "workflows/postgres-passwords"
             "/postgres-argo-workflows-password": "workflows/postgres-argo-workflows-password"
             "/graph-proxy-k6-auth": "k6/graph-proxy-k6-auth"
-            "/postgres-auth-service-password": "workflows/postgres-auth-service-password"
             "/openbao-secret": "openbao/openbao-secret"
             "/auth-keys": "workflows/auth-keys"
             "/workflows-cluster-client": "workflows/workflows-cluster-client"
