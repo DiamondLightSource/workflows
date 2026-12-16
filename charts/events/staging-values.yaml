@@ -1,3 +1,5 @@
+prepareService:
+  oidcIssuer: https://identity-test.diamond.ac.uk/realms/dls
 eventSources:
   generic:
     - beamline: i15-1
