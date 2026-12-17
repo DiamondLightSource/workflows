@@ -62,6 +62,8 @@ spec:
       labels:
         app: stomp-server
         app.kubernetes.io/name: stomp-server
+      annotations:
+        checksum/scripts: {{ .Files.Get "generic-servers/stomp-server.py" | sha256sum }}
     spec:
       containers:
         - name: server

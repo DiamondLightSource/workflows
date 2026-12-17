@@ -92,6 +92,8 @@ spec:
     metadata:
       labels:
         app: sessionspaces-prepare
+      annotations:
+        checksum/scripts: {{ .Files.Get "generic-servers/prepare_and_submit.py" | sha256sum }}
     spec:
       serviceAccountName: sessionspaces-preparer
       containers:

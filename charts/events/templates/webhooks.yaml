@@ -18,6 +18,8 @@ spec:
     metadata:
       labels:
         app: workflows-metacontroller
+      annotations:
+        checksum/scripts: {{ .Files.Get "hooks/sync.py" | sha256sum }}
     spec:
       containers:
       - name: controller
