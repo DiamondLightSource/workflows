@@ -1,20 +1,33 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: admissionregistration.k8s.io/v1beta1
+kind: MutatingAdmissionPolicy
 metadata:
   name: {{ .Release.Name }}-pod-gc
 spec:
-  validationFailureAction: Enforce
-  rules:
-    - name: apply-default-pod-gc
-      match:
-        resources:
-          kinds:
-            - argoproj.io/*/Workflow
-          operations:
-            - CREATE
-      mutate:
-        patchStrategicMerge:
-          spec:
-            +(podGC):
-              +(strategy): OnPodCompletion
-              +(deleteDelayDuration): 60s
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["argoproj.io"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE"]
+        resources: ["workflows"]
+  matchConditions:
+    - name: pod-gc-unset
+      expression: "!object.?spec.?podGC.hasValue()"
+  variables:
+    - name: podGC
+      expression: "{'strategy': 'OnPodCompletion', 'deleteDelayDuration': '60s'}"
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          has(object.spec)
+            ? [JSONPatch{op: 'add', path: '/spec/podGC', value: variables.podGC}]
+            : [JSONPatch{op: 'add', path: '/spec', value: {'podGC': variables.podGC}}]
+  reinvocationPolicy: IfNeeded
+---
+apiVersion: admissionregistration.k8s.io/v1beta1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Release.Name }}-pod-gc
+spec:
+  policyName: {{ .Release.Name }}-pod-gc
