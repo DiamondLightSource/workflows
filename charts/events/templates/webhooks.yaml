@@ -18,8 +18,6 @@ spec:
     metadata:
       labels:
         app: workflows-metacontroller
-      annotations:
-        checksum/scripts: {{ .Files.Get "hooks/sync.py" | sha256sum }}
     spec:
       containers:
       - name: controller
@@ -38,6 +36,8 @@ spec:
         env:
         - name: PYTHONUNBUFFERED
           value: "1"
+        - name: PREPARE_SERVICE_ENABLED
+          value: {{ .Values.prepareService.enabled | quote }}
         - name: PREPARE_SERVICE_URL
           value: {{ .Values.prepareService.url }}
         - name: PREPARE_SERVICE_CALLER_TOKEN_SECRET

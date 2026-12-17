@@ -40,6 +40,47 @@ spec:
               workflows.diamond.ac.uk/source: '{{`{{templateObject.metadata.labels."workflows.diamond.ac.uk/source"}}`}}'
           spec: "{{`{{templateObject.spec}}`}}"
 
+    - name: populate-trigger-event-source
+      skipBackgroundRequests: true
+
+      match:
+        resources:
+          kinds:
+            - workflows.diamond.ac.uk/v1alpha1/Trigger
+          operations:
+            - CREATE
+
+      context:
+        - name: templateRef
+          variable:
+            jmesPath: request.object.spec.templateRef || ""
+            default: ""
+
+        - name: templateObject
+          apiCall:
+            urlPath: "/apis/workflows.diamond.ac.uk/v1alpha1/clustertriggertemplates/{{`{{templateRef}}`}}"
+            method: GET
+
+        - name: eventSource
+          variable:
+            jmesPath: templateObject.metadata.labels."workflows.diamond.ac.uk/event-source" || " "
+            default: " "
+
+      preconditions:
+        all:
+          - key: "{{`{{ templateRef }}`}}"
+            operator: NotEquals
+            value: ""
+          - key: "{{`{{ eventSource }}`}}"
+            operator: NotEquals
+            value: " "
+
+      mutate:
+        patchStrategicMerge:
+          metadata:
+            labels:
+              workflows.diamond.ac.uk/event-source: "{{`{{ eventSource }}`}}"
+
 ---
 apiVersion: kyverno.io/v1
 kind: ClusterPolicy

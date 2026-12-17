@@ -15,6 +15,7 @@ spec:
                 argocd.argoproj.io/instance: test
                 workflows.diamond.ac.uk/source: test-source
                 workflows.diamond.ac.uk/beamline: test-beamline
+                workflows.diamond.ac.uk/event-source: test-event-source
             spec:
               eventName: test-eventname
               workflow:
@@ -41,6 +42,7 @@ spec:
               labels:
                 workflows.diamond.ac.uk/source: test-source
                 workflows.diamond.ac.uk/beamline: test-beamline
+                workflows.diamond.ac.uk/event-source: test-event-source
             spec:
               templateRef: test-template
               enabled: true
@@ -52,3 +54,50 @@ spec:
                     path: parameters.param1
                   - name: param2
                     default: "true"
+
+    - try:
+      - create:
+          resource:
+            apiVersion: workflows.diamond.ac.uk/v1alpha1
+            kind: ClusterTriggerTemplate
+            metadata:
+              name: test-template-no-event-source
+              labels:
+                argocd.argoproj.io/instance: test
+                workflows.diamond.ac.uk/source: test-source
+                workflows.diamond.ac.uk/beamline: test-beamline
+            spec:
+              eventName: test-eventname
+              workflow:
+                template: workflow-template
+      - create:
+          resource:
+            apiVersion: workflows.diamond.ac.uk/v1alpha1
+            kind: Trigger
+            metadata:
+              name: trigger-from-template-no-event-source
+            spec:
+              templateRef: test-template-no-event-source
+      - assert:
+          resource:
+            apiVersion: workflows.diamond.ac.uk/v1alpha1
+            kind: Trigger
+            metadata:
+              name: trigger-from-template-no-event-source
+              labels:
+                workflows.diamond.ac.uk/source: test-source
+                workflows.diamond.ac.uk/beamline: test-beamline
+            spec:
+              templateRef: test-template-no-event-source
+              enabled: true
+              eventName: test-eventname
+              workflow:
+                template: workflow-template
+    - try:
+        - script:
+            content: >-
+              test -z "$(kubectl get trigger trigger-from-template-no-event-source
+              -n $NAMESPACE
+              -o jsonpath='{.metadata.labels.workflows\.diamond\.ac\.uk/event-source}')"
+            check:
+                    ($error == null): true
