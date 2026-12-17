@@ -29,7 +29,7 @@ spec:
         - apply:
             expect:
               - check:
-                  ($error != null): true
+                  (contains($error, 'The label kueue.x-k8s.io/queue-name must be default-queue')): true
             resource:
               apiVersion: argoproj.io/v1alpha1
               kind: Workflow
@@ -63,12 +63,156 @@ spec:
                   labels:
                     kueue.x-k8s.io/queue-name: default-queue
 
+    - name: empty-queue-is-defaulted
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: empty-queue
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/queue-name: ""
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: empty-queue
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/queue-name: default-queue
+
+    - name: missing-spec-is-defaulted
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: no-spec
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: no-spec
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/queue-name: default-queue
+
+    - name: pod-metadata-without-labels-is-defaulted
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: annotations-only
+              spec:
+                podMetadata:
+                  annotations:
+                    example: kept
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: annotations-only
+              spec:
+                podMetadata:
+                  annotations:
+                    example: kept
+                  labels:
+                    kueue.x-k8s.io/queue-name: default-queue
+
+    - name: other-pod-labels-are-kept
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: other-labels
+              spec:
+                podMetadata:
+                  labels:
+                    example: kept
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: other-labels
+              spec:
+                podMetadata:
+                  labels:
+                    example: kept
+                    kueue.x-k8s.io/queue-name: default-queue
+
+    - name: update-to-empty-queue-is-allowed
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: update-empty
+              spec: {}
+        - patch:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: update-empty
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/queue-name: ""
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: update-empty
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/queue-name: ""
+
+    - name: update-to-custom-queue-is-rejected
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: update-custom
+              spec: {}
+        - patch:
+            expect:
+              - check:
+                  (contains($error, 'The label kueue.x-k8s.io/queue-name must be default-queue')): true
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: update-custom
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/queue-name: custom-queue
+
     - name: mpijob-missing-queue-is-rejected
       try:
         - apply:
             expect:
               - check:
-                  ($error != null): true
+                  (contains($error, 'The label kueue.x-k8s.io/queue-name must be default-queue')): true
             resource:
               apiVersion: kubeflow.org/v2beta1
               kind: MPIJob
@@ -131,7 +275,7 @@ spec:
         - apply:
             expect:
               - check:
-                  ($error != null): true
+                  (contains($error, 'The label kueue.x-k8s.io/queue-name must be default-queue')): true
             resource:
               apiVersion: kubeflow.org/v2beta1
               kind: MPIJob
@@ -155,3 +299,71 @@ spec:
                         containers:
                           - name: worker
                             image: docker.io/library/busybox:latest
+
+    - name: mpijob-empty-queue-is-rejected
+      try:
+        - apply:
+            expect:
+              - check:
+                  (contains($error, 'The label kueue.x-k8s.io/queue-name must be default-queue')): true
+            resource:
+              apiVersion: kubeflow.org/v2beta1
+              kind: MPIJob
+              metadata:
+                name: mpijob-empty-queue
+                labels:
+                  kueue.x-k8s.io/queue-name: ""
+              spec:
+                mpiReplicaSpecs:
+                  Launcher:
+                    replicas: 1
+                    template:
+                      spec:
+                        containers:
+                          - name: launcher
+                            image: docker.io/library/busybox:latest
+                  Worker:
+                    replicas: 1
+                    template:
+                      spec:
+                        containers:
+                          - name: worker
+                            image: docker.io/library/busybox:latest
+
+    - name: mpijob-update-to-custom-queue-is-rejected
+      try:
+        - apply:
+            resource:
+              apiVersion: kubeflow.org/v2beta1
+              kind: MPIJob
+              metadata:
+                name: mpijob-update-custom
+                labels:
+                  kueue.x-k8s.io/queue-name: default-queue
+              spec:
+                mpiReplicaSpecs:
+                  Launcher:
+                    replicas: 1
+                    template:
+                      spec:
+                        containers:
+                          - name: launcher
+                            image: docker.io/library/busybox:latest
+                  Worker:
+                    replicas: 1
+                    template:
+                      spec:
+                        containers:
+                          - name: worker
+                            image: docker.io/library/busybox:latest
+        - patch:
+            expect:
+              - check:
+                  (contains($error, 'The label kueue.x-k8s.io/queue-name must be default-queue')): true
+            resource:
+              apiVersion: kubeflow.org/v2beta1
+              kind: MPIJob
+              metadata:
+                name: mpijob-update-custom
+                labels:
+                  kueue.x-k8s.io/queue-name: custom-queue
