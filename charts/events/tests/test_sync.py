@@ -17,25 +17,15 @@ CALLER_TOKEN_SECRET = "prepare-and-submit-caller-token"
 @pytest.fixture
 def controller(monkeypatch: pytest.MonkeyPatch) -> Iterator[str]:
     monkeypatch.setattr(sync.Controller, "log_message", lambda *_a: None)
+    monkeypatch.setattr(sync, "PREPARE_SERVICE_URL", PREPARE_SERVICE_URL)
+    monkeypatch.setattr(
+        sync, "PREPARE_SERVICE_CALLER_TOKEN_SECRET", CALLER_TOKEN_SECRET
+    )
     server = HTTPServer(("127.0.0.1", 0), sync.Controller)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{server.server_port}"
     server.shutdown()
     server.server_close()
-
-
-@pytest.fixture
-def argo_workflow_mode(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sync, "USE_PREPARE_SERVICE", False)
-
-
-@pytest.fixture
-def prepare_service_mode(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(sync, "USE_PREPARE_SERVICE", True)
-    monkeypatch.setattr(sync, "PREPARE_SERVICE_URL", PREPARE_SERVICE_URL)
-    monkeypatch.setattr(
-        sync, "PREPARE_SERVICE_CALLER_TOKEN_SECRET", CALLER_TOKEN_SECRET
-    )
 
 
 def post(controller: str, path: str, body: dict) -> tuple[int, dict]:
@@ -323,66 +313,12 @@ def test_invalid_trigger_reports_error(controller: str, invalid: dict) -> None:
     assert status == {"error": 500}
 
 
-@pytest.mark.usefixtures("argo_workflow_mode")
-def test_argo_workflow_trigger_submits_workflow_into_event_session(
-    controller: str,
-) -> None:
-    sensor_trigger = trigger_of(controller, trigger())
-
-    assert set(sensor_trigger) == {"template"}
-    template = sensor_trigger["template"]
-    assert template["name"] == template["conditions"] == "visr-trigger"
-    assert template["argoWorkflow"]["operation"] == "submit"
-    assert template["argoWorkflow"]["source"]["resource"] == {
-        "apiVersion": "argoproj.io/v1alpha1",
-        "kind": "Workflow",
-        "metadata": {
-            "generateName": "visr-reconstruction-event-",
-            "labels": {"workflows.diamond.ac.uk/triggeruid": "1234"},
-        },
-        "spec": {
-            "serviceAccountName": "argo-workflow",
-            "workflowTemplateRef": {
-                "name": "visr-reconstruction",
-                "clusterScope": True,
-            },
-            "arguments": {
-                "parameters": [
-                    {"name": "input-file-name", "value": ""},
-                    {"name": "data-collection-dir", "value": ""},
-                ]
-            },
-        },
-    }
-    assert template["argoWorkflow"]["parameters"] == [
-        {
-            "src": {
-                "dependencyName": "visr-trigger",
-                "dataKey": "body.doc.instrument_session",
-            },
-            "dest": "metadata.namespace",
-        },
-        {
-            "src": {"dependencyName": "visr-trigger", "dataKey": "body.doc.scan_file"},
-            "dest": 'spec.arguments.parameters.#(name=="input-file-name").value',
-        },
-        {
-            "src": {"dependencyName": "visr-trigger", "value": "/dls/b01-1/data"},
-            "dest": 'spec.arguments.parameters.#(name=="data-collection-dir").value',
-        },
-    ]
-
-
-@pytest.mark.usefixtures("prepare_service_mode")
-def test_prepare_service_trigger_posts_event_to_prepare_and_submit(
-    controller: str,
-) -> None:
+def test_trigger_posts_event_to_prepare_and_submit(controller: str) -> None:
     sensor_trigger = trigger_of(controller, trigger())
 
     assert sensor_trigger["policy"] == {"status": {"allow": [200]}}
     template = sensor_trigger["template"]
     assert template["name"] == template["conditions"] == "visr-trigger"
-    assert "argoWorkflow" not in template
     http = template["http"]
     assert http["url"] == PREPARE_SERVICE_URL
     assert http["method"] == "POST"
@@ -397,10 +333,7 @@ def test_prepare_service_trigger_posts_event_to_prepare_and_submit(
     ]
 
 
-@pytest.mark.usefixtures("prepare_service_mode")
-def test_prepare_service_payload_references_trigger_and_event(
-    controller: str,
-) -> None:
+def test_payload_references_trigger_and_event(controller: str) -> None:
     payload = trigger_of(controller, trigger(namespace="cm12345-1"))["template"][
         "http"
     ]["payload"]
@@ -433,12 +366,7 @@ def test_prepare_service_payload_references_trigger_and_event(
     }
 
 
-@pytest.mark.parametrize("mode", ["argo_workflow_mode", "prepare_service_mode"])
-def test_every_parameter_source_names_its_dependency(
-    controller: str, request: pytest.FixtureRequest, mode: str
-) -> None:
-    request.getfixturevalue(mode)
-
+def test_every_parameter_source_names_its_dependency(controller: str) -> None:
     sensor_trigger = trigger_of(controller, trigger())
 
     assert sources(sensor_trigger)
