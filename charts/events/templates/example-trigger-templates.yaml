@@ -33,3 +33,22 @@ spec:
         path: doc.scan_file
       - name: data-collection-dir
         path: doc.data_session_directory
+---
+apiVersion: workflows.diamond.ac.uk/v1alpha1
+kind: ClusterTriggerTemplate
+metadata:
+  name: i15-1-bluesky-trigger
+  labels:
+    workflows.diamond.ac.uk/source: message-bus
+    workflows.diamond.ac.uk/beamline: i15-1
+    workflows.diamond.ac.uk/event-source: i15-1
+spec:
+  eventName: i15-1-message
+  workflow:
+    template: visr-reconstruction
+    triggerOnMessageType: stop
+    parameters:
+      - name: input-file-name
+        path: doc.scan_file
+      - name: data-collection-dir
+        path: doc.data_session_directory
