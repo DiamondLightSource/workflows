@@ -22,6 +22,7 @@
     "@jsonforms/core": "^3.8.0",
     "@types/relay-runtime": "^20.1.1",
     "@types/relay-test-utils": "^19.0.0",
+    "msw": "3.0.8",
     "relay-compiler": "^21.0.1",
     "relay-runtime": "^21.0.1",
     "relay-test-utils": "^21.0.1"

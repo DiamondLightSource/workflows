@@ -3,15 +3,28 @@ import "@testing-library/jest-dom";
 import userEvent from "@testing-library/user-event";
 import { server } from "../mocks/server.ts";
 import { RelayEnvironmentProvider } from "react-relay";
-import { getRelayEnvironment } from "relay-workflows-lib";
 import { MemoryRouter } from "react-router-dom";
 import TemplateView from "../../lib/views/TemplateView";
+import { getRelayEnvironment, wsClient } from "relay-workflows-lib";
+
+beforeAll(() => {
+  server.listen();
+});
+
+afterEach(() => {
+  server.resetHandlers();
+});
+
+afterAll(() => {
+  server.close();
+  vi.restoreAllMocks();
+});
 
 describe("TemplateView queries", () => {
   const user = userEvent.setup();
 
   beforeAll(() => {
-    server.listen();
+    vi.spyOn(wsClient, "subscribe").mockImplementation(() => () => {});
   });
 
   beforeEach(async () => {
@@ -24,14 +37,6 @@ describe("TemplateView queries", () => {
         </RelayEnvironmentProvider>
       </MemoryRouter>,
     );
-  });
-
-  afterEach(() => {
-    server.resetHandlers();
-  });
-
-  afterAll(() => {
-    server.close();
   });
 
   it("populates the submission form with default values", async () => {
@@ -90,24 +95,13 @@ describe("TemplateView queries", () => {
 });
 
 describe("TemplateView params", () => {
-  beforeAll(() => {
-    server.listen();
-  });
-
-  afterEach(() => {
-    server.resetHandlers();
-  });
-
-  afterAll(() => {
-    server.close();
-  });
-
   async function renderWithPath(path: string) {
     const environment = await getRelayEnvironment();
+
     render(
       <MemoryRouter initialEntries={[path]}>
         <RelayEnvironmentProvider environment={environment}>
-          <TemplateView templateName={"sin-simulate-artifact"} />
+          <TemplateView templateName="sin-simulate-artifact" />
         </RelayEnvironmentProvider>
       </MemoryRouter>,
     );
