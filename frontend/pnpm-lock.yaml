@@ -441,6 +441,9 @@ importers:
       '@types/relay-test-utils':
         specifier: ^19.0.0
         version: 19.0.0
+      msw:
+        specifier: 3.0.8
+        version: 3.0.8(@types/node@26.6.11)(graphql@17.1.0)(supports-color@7.2.0)(typescript@6.0.3)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       relay-compiler:
         specifier: ^21.0.1
         version: 21.0.1
