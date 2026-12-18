@@ -9,6 +9,7 @@ import { NotepadText, Workflow, Zap } from "lucide-react";
 import { WorkflowsApolloProvider } from "workflows-apollo";
 import { NavRouteObject } from "./navigation-overlay/utils";
 import TemplateRoute from "./routes/TemplatesRoute";
+import WorkflowsRoute from "./routes/WorkflowsRoute";
 
 // Having to set index to true for all of them is quite annoying
 // TODO: Fix this
@@ -21,7 +22,7 @@ const routeObjects: NavRouteObject[] = [
   },
   {
     path: "workflows",
-    element: <p>Workflows list page</p>,
+    element: <WorkflowsRoute />,
     index: true,
     icon: <Workflow />,
   },
