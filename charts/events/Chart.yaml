@@ -8,5 +8,5 @@ version: 0.7.0
 dependencies:
   - name: argo-events
     repository: https://argoproj.github.io/argo-helm
-    version: 2.4.28
+    version: 2.4.30
     condition: argo-events.enabled
