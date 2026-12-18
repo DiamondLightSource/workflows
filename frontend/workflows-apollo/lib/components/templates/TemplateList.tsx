@@ -90,10 +90,6 @@ export default function TemplateList({
             filter: { scienceGroup: searchFilter },
           },
           updateQuery: (previousResult, { fetchMoreResult }) => {
-            if (!fetchMoreResult) {
-              return previousResult;
-            }
-
             return {
               ...fetchMoreResult,
               workflowTemplates: {
@@ -106,7 +102,7 @@ export default function TemplateList({
             };
           },
         })
-          .catch((fetchError) => {
+          .catch((fetchError: unknown) => {
             console.error("Failed to fetch more templates:", fetchError);
           })
           .finally(() => {
@@ -123,7 +119,9 @@ export default function TemplateList({
 
     observer.observe(sentinel);
 
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+    };
   }, [
     pageInfo?.hasNextPage,
     pageInfo?.endCursor,
