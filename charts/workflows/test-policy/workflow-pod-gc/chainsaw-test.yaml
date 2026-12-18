@@ -4,7 +4,8 @@ metadata:
   name: workflow-gc
 spec:
   steps:
-    - try:
+    - name: missing-pod-gc-is-defaulted
+      try:
         - apply:
             resource:
               apiVersion: argoproj.io/v1alpha1
@@ -22,7 +23,28 @@ spec:
                 podGC:
                   strategy: OnPodCompletion
                   deleteDelayDuration: 60s
-    - try:
+
+    - name: missing-spec-is-defaulted
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: no-spec-workflow
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: no-spec-workflow
+              spec:
+                podGC:
+                  strategy: OnPodCompletion
+                  deleteDelayDuration: 60s
+
+    - name: user-pod-gc-is-kept
+      try:
         - apply:
             resource:
               apiVersion: argoproj.io/v1alpha1
@@ -43,3 +65,25 @@ spec:
                 podGC:
                   strategy: OnWorkflowCompletion
                   deleteDelayDuration: 30s
+
+    - name: partial-pod-gc-is-kept
+      try:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: partial-gc-workflow
+              spec:
+                podGC:
+                  strategy: OnWorkflowCompletion
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: partial-gc-workflow
+              spec:
+                podGC:
+                  strategy: OnWorkflowCompletion
+                  (deleteDelayDuration == null): true
