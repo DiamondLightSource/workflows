@@ -80,7 +80,29 @@ spec:
                 podMetadata:
                   labels:
                     kueue.x-k8s.io/priority-class: low
-        - error:
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: empty-type
+                annotations:
+                  workflows.diamond.ac.uk/type: ""
+              spec: {}
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: empty-type
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/priority-class: medium
+        - apply:
+            expect:
+              - check:
+                  (contains($error, 'The annotation workflows.diamond.ac.uk/type must be')): true
             resource:
               apiVersion: argoproj.io/v1alpha1
               kind: Workflow
@@ -89,7 +111,7 @@ spec:
                 annotations:
                   workflows.diamond.ac.uk/type: "processing"
               spec: {}
-        - error:
+        - apply:
             resource:
               apiVersion: argoproj.io/v1alpha1
               kind: Workflow
@@ -99,6 +121,38 @@ spec:
                 podMetadata:
                   labels:
                     kueue.x-k8s.io/priority-class: medium
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: manual-standard
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/priority-class: medium
+        - apply:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: user-priority
+                annotations:
+                  workflows.diamond.ac.uk/type: "live"
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/priority-class: low
+        - assert:
+            resource:
+              apiVersion: argoproj.io/v1alpha1
+              kind: Workflow
+              metadata:
+                name: user-priority
+              spec:
+                podMetadata:
+                  labels:
+                    kueue.x-k8s.io/priority-class: high
 ---
 apiVersion: chainsaw.kyverno.io/v1alpha1
 kind: Test
@@ -190,7 +244,10 @@ spec:
                 name: update-while-running
               status:
                 phase: Running
-        - error:
+        - patch:
+            expect:
+              - check:
+                  (contains($error, 'Workload priority labels must match')): true
             resource:
               apiVersion: argoproj.io/v1alpha1
               kind: Workflow
@@ -198,10 +255,6 @@ spec:
                 name: update-while-running
                 annotations:
                   workflows.diamond.ac.uk/type: "test"
-              spec:
-                podMetadata:
-                  labels:
-                    kueue.x-k8s.io/priority-class: high
         # Verify that the rejected update has not changed the Workflow.
         - assert:
             resource:
