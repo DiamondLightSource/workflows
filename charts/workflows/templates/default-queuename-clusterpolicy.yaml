@@ -1,64 +1,81 @@
-apiVersion: kyverno.io/v1
-kind: ClusterPolicy
+apiVersion: admissionregistration.k8s.io/v1beta1
+kind: MutatingAdmissionPolicy
 metadata:
-  name: default-queuename
+  name: {{ .Release.Name }}-default-queuename
 spec:
-  validationFailureAction: Enforce
-  rules:
-    - name: set-default-queuename
-      match:
-        any:
-        - resources:
-            kinds:
-            - argoproj.io/*/Workflow
-            operations:
-              - CREATE
-      preconditions:
-        all:
-        - key: "{{ `{{ request.object.spec.podMetadata.labels.\"kueue.x-k8s.io/queue-name\" || '' }}` }}"
-          operator: Equals
-          value: ""
-      mutate:
-        patchStrategicMerge:
-          spec:
-            podMetadata:
-              labels:
-                kueue.x-k8s.io/queue-name: default-queue
-
-    - name: validate-queuename
-      match:
-        any:
-        - resources:
-            kinds:
-            - argoproj.io/*/Workflow
-            operations:
-              - CREATE
-              - UPDATE
-      validate:
-        message: "The label kueue.x-k8s.io/queue-name must be default-queue"
-        deny:
-          conditions:
-            all:
-            - key: "{{ `{{ request.object.spec.podMetadata.labels.\"kueue.x-k8s.io/queue-name\" || 'default-queue' }}` }}"
-              operator: AnyNotIn
-              value:
-                - default-queue
-
-    - name: validate-mpijob-queuename
-      match:
-        any:
-        - resources:
-            kinds:
-            - kubeflow.org/*/MPIJob
-            operations:
-              - CREATE
-              - UPDATE
-      validate:
-        message: "The label kueue.x-k8s.io/queue-name must be default-queue"
-        deny:
-          conditions:
-            all:
-            - key: "{{ `{{ request.object.metadata.labels.\"kueue.x-k8s.io/queue-name\" || '' }}` }}"
-              operator: AnyNotIn
-              value:
-                - default-queue
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["argoproj.io"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE"]
+        resources: ["workflows"]
+  matchConditions:
+    - name: queue-name-unset
+      expression: "object.?spec.?podMetadata.?labels[?'kueue.x-k8s.io/queue-name'].orValue('') == ''"
+  mutations:
+    - patchType: JSONPatch
+      jsonPatch:
+        expression: >-
+          (has(object.spec) ? [] : [JSONPatch{op: 'add', path: '/spec', value: {}}]) +
+          (object.?spec.?podMetadata.hasValue() ? [] : [JSONPatch{op: 'add', path: '/spec/podMetadata', value: {}}]) +
+          (object.?spec.?podMetadata.?labels.hasValue() ? [] : [JSONPatch{op: 'add', path: '/spec/podMetadata/labels', value: {}}]) +
+          [JSONPatch{op: 'add', path: '/spec/podMetadata/labels/kueue.x-k8s.io~1queue-name', value: 'default-queue'}]
+  reinvocationPolicy: IfNeeded
+---
+apiVersion: admissionregistration.k8s.io/v1beta1
+kind: MutatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Release.Name }}-default-queuename
+spec:
+  policyName: {{ .Release.Name }}-default-queuename
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ .Release.Name }}-workflow-queuename
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["argoproj.io"]
+        apiVersions: ["v1alpha1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["workflows"]
+  validations:
+    - expression: "object.?spec.?podMetadata.?labels[?'kueue.x-k8s.io/queue-name'].orValue('') in ['', 'default-queue']"
+      message: The label kueue.x-k8s.io/queue-name must be default-queue
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Release.Name }}-workflow-queuename
+spec:
+  policyName: {{ .Release.Name }}-workflow-queuename
+  validationActions: [Deny]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: {{ .Release.Name }}-mpijob-queuename
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["kubeflow.org"]
+        apiVersions: ["*"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["mpijobs"]
+  validations:
+    - expression: "object.metadata.?labels[?'kueue.x-k8s.io/queue-name'].orValue('') == 'default-queue'"
+      message: The label kueue.x-k8s.io/queue-name must be default-queue
+      reason: Forbidden
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: {{ .Release.Name }}-mpijob-queuename
+spec:
+  policyName: {{ .Release.Name }}-mpijob-queuename
+  validationActions: [Deny]
