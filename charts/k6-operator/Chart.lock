@@ -1,6 +1,6 @@
 dependencies:
 - name: k6-operator
   repository: https://grafana.github.io/helm-charts
-  version: 4.7.0
-digest: sha256:a26fc7b0d98483381a38a12e431af8bdf62a3ed6ac01697d53d12e106be37fe6
-generated: "2026-11-16T08:11:27.677208082Z"
+  version: 4.8.0
+digest: sha256:56a94352935b58fcdd337f77e0056713accd5207769546ccdea04a92aa94f7ac
+generated: "2026-12-18T04:39:10.80694692Z"
