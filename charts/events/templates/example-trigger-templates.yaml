@@ -52,3 +52,26 @@ spec:
         path: doc.scan_file
       - name: data-collection-dir
         path: doc.data_session_directory
+---
+apiVersion: workflows.diamond.ac.uk/v1alpha1
+kind: ClusterTriggerTemplate
+metadata:
+  name: i15-1-gda-finished-trigger
+  labels:
+    workflows.diamond.ac.uk/source: message-bus
+    workflows.diamond.ac.uk/beamline: i15-1
+    workflows.diamond.ac.uk/event-source: i15-1
+spec:
+  eventName: i15-1-message
+  workflow:
+    template: echo-input
+    filters:
+      - path: messageType
+        values:
+          - gda
+      - path: status
+        values:
+          - FINISHED
+    parameters:
+      - name: input
+        path: filePath
