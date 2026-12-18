@@ -189,7 +189,7 @@ impl WorkflowTemplatesQuery {
         cursor: Option<String>,
         #[graphql(validator(minimum = 1, maximum = 100))] limit: Option<u32>,
         filter: Option<WorkflowTemplatesFilter>,
-    ) -> anyhow::Result<Connection<OpaqueCursor<usize>, WorkflowTemplate, EmptyFields, EmptyFields>>
+    ) -> anyhow::Result<Connection<OpaqueCursor<String>, WorkflowTemplate, EmptyFields, EmptyFields>>
     {
         let server_url = ctx.data_unchecked::<ArgoServerUrl>().deref();
         let auth_token = ctx.data_unchecked::<ValidatedAuthToken>().as_token();
@@ -204,15 +204,20 @@ impl WorkflowTemplatesQuery {
         if let Some(filter) = filter {
             filter.generate_filters(&mut url);
         }
-        let cursor_index = if let Some(cursor) = cursor {
-            let cursor_index = OpaqueCursor::<usize>::decode_cursor(&cursor)
-                .map_err(|err| anyhow!("Invalid Cursor: {err}"))?;
-            url.query_pairs_mut()
-                .append_pair("listOptions.continue", &cursor_index.0.to_string());
-            cursor_index.0
+        let argo_continue = if let Some(cursor) = cursor {
+            Some(
+                OpaqueCursor::<String>::decode_cursor(&cursor)
+                    .map_err(|err| anyhow!("Invalid Cursor: {err}"))?
+                    .0,
+            )
         } else {
-            0
+            None
         };
+
+        if let Some(continue_token) = &argo_continue {
+            url.query_pairs_mut()
+                .append_pair("listOptions.continue", continue_token);
+        }
         debug!("Retrieving workflow templates from {url}");
         let request = if let Some(auth_token) = auth_token {
             CLIENT.get(url).bearer_auth(auth_token.token())
@@ -228,7 +233,6 @@ impl WorkflowTemplatesQuery {
                     argo_workflows_openapi::IoArgoprojWorkflowV1alpha1ClusterWorkflowTemplateList,
                 >>()
                 .await?;
-
         let workflow_templates_response = match api_result.into_result() {
             Ok(res) => res,
             Err(err) => {
@@ -238,22 +242,34 @@ impl WorkflowTemplatesQuery {
                 return Ok(Connection::new(false, false));
             }
         };
+        debug!(
+            "Argo workflow template continuation token: {:?}",
+            workflow_templates_response.metadata.continue_
+        );
 
         let workflow_templates = workflow_templates_response
             .items
             .into_iter()
             .map(TryInto::try_into)
             .collect::<Result<Vec<_>, _>>()?;
+        let next_continue = workflow_templates_response.metadata.continue_;
+
         let mut connection = Connection::new(
-            cursor_index > 0,
-            workflow_templates_response.metadata.continue_.is_some(),
+            argo_continue.is_some(),
+            next_continue.is_some(),
         );
+
+        let edge_cursor = next_continue
+            .clone()
+            .or_else(|| argo_continue.clone())
+            .unwrap_or_default();
+
         connection.edges.extend(
             workflow_templates
                 .into_iter()
-                .enumerate()
-                .map(|(idx, template)| Edge::new(OpaqueCursor(cursor_index + idx + 1), template)),
+                .map(|template| Edge::new(OpaqueCursor(edge_cursor.clone()), template)),
         );
+
         Ok(connection)
     }
 }
