@@ -18,6 +18,7 @@
     "workflows-lib": "workspace:^"
   },
   "devDependencies": {
+    "@testing-library/jest-dom": "^8.0.0",
     "babel-plugin-relay": "21.0.1",
     "vite-plugin-relay": "2.2.1"
   },
