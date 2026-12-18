@@ -1,14 +1,12 @@
 """Prepare a visit namespace and submit an Argo Workflow for event-triggered runs."""
 import json
 import os
+import re
 import ssl
 import sys
 import urllib.error
-import urllib.parse
 import urllib.request
-from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any
 
 PREPARE_URL = os.environ.get(
     "PREPARE_URL",
@@ -26,19 +24,6 @@ KUBE_API = os.environ.get("KUBE_API", "https://kubernetes.default.svc")
 REQUEST_TIMEOUT = int(os.environ.get("REQUEST_TIMEOUT", "150"))
 PORT = int(os.environ.get("PORT", "80"))
 CALLER_TOKEN_HEADER = "X-Prepare-And-Submit-Token"
-DIAMOND_WORKFLOWS_SUBDOMAIN = "workflows.diamond.ac.uk"
-FEDID_EXTRA = f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/fedid"
-POSIXUID_EXTRA = f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/posixuid"
-
-
-@dataclass(frozen=True)
-class TriggerReference:
-    namespace: str
-    name: str
-    uid: str
-
-    def __str__(self) -> str:
-        return f"{self.namespace}/{self.name}"
 
 
 def _token(path):
@@ -67,14 +52,8 @@ def _prepare(namespace, token):
         return error.code
 
 
-def _kube(
-    method: str,
-    path: str,
-    token: str,
-    body: dict[str, Any] | None = None,
-    headers: dict[str, str] | None = None,
-) -> tuple[int, dict[str, Any]]:
-    """Call the Kubernetes API, returning the status code and decoded body."""
+def _kube_post(path, body, token):
+    """POST to the Kubernetes API, returning the status code and decoded body."""
     context = (
         ssl.create_default_context(cafile=KUBE_CA_FILE)
         if KUBE_API.startswith("https")
@@ -82,35 +61,30 @@ def _kube(
     )
     request = urllib.request.Request(
         f"{KUBE_API}{path}",
-        data=None if body is None else json.dumps(body).encode(),
+        data=json.dumps(body).encode(),
         headers={
             "Authorization": f"Bearer {token}",
             "Content-Type": "application/json",
-            **(headers or {}),
         },
-        method=method,
+        method="POST",
     )
     try:
         with urllib.request.urlopen(request, timeout=REQUEST_TIMEOUT, context=context) as response:
             return response.status, json.load(response)
     except urllib.error.HTTPError as error:
-        try:
-            return error.code, json.load(error)
-        except ValueError:
-            return error.code, {}
+        return error.code, {}
 
 
-def _authenticated_username(caller_token: str, token: str) -> str | None:
+def _authenticated_username(caller_token, token):
     """Return the username Kubernetes authenticates caller_token as, or None."""
-    status, review = _kube(
-        "POST",
+    status, review = _kube_post(
         "/apis/authentication.k8s.io/v1/tokenreviews",
-        token,
         {
             "apiVersion": "authentication.k8s.io/v1",
             "kind": "TokenReview",
             "spec": {"token": caller_token},
         },
+        token,
     )
     if status != 201:
         raise RuntimeError(f"TokenReview returned status {status}")
@@ -120,75 +94,17 @@ def _authenticated_username(caller_token: str, token: str) -> str | None:
     return review_status.get("user", {}).get("username")
 
 
-def _trigger(reference: TriggerReference, token: str) -> dict[str, Any] | None:
-    """Return the referenced Trigger, or None if it no longer exists."""
-    status, trigger = _kube(
-        "GET",
-        f"/apis/{DIAMOND_WORKFLOWS_SUBDOMAIN}/v1alpha1/namespaces/{reference.namespace}/triggers/{reference.name}",
-        token,
-    )
-    if status == 404:
-        return None
-    if status != 200:
-        raise RuntimeError(f"getting trigger {reference} returned status {status}")
-    return trigger
-
-
-def _impersonation_headers(
-    reference: TriggerReference, labels: dict[str, str], oidc_issuer: str
-) -> dict[str, str]:
-    """Return headers impersonating the identity the vCluster gives the Trigger's creator."""
-    posixuid = labels.get(f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/posixuid")
-    fedid = labels.get(f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/creator-fedid")
-    client_id = labels.get(f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/creator-client-id")
-    if posixuid and fedid:
-        return _impersonate(f"oidc:{fedid}", {FEDID_EXTRA: fedid, POSIXUID_EXTRA: posixuid})
-    if posixuid and client_id:
-        return _impersonate(f"oidc:{oidc_issuer}/{client_id}", {POSIXUID_EXTRA: posixuid})
-    raise RuntimeError(
-        f"trigger {reference} needs a posixuid label and a creator-fedid or "
-        "creator-client-id label"
-    )
-
-
-def _impersonate(user: str, extra: dict[str, str]) -> dict[str, str]:
-    return {
-        "Impersonate-User": user,
-        **{
-            f"Impersonate-Extra-{urllib.parse.quote(key, safe='')}": value
-            for key, value in extra.items()
-        },
-    }
-
-
-def _provenance_labels(metadata: dict[str, Any]) -> dict[str, str]:
-    preferred_username = metadata.get("labels", {}).get(
-        f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/creator-preferred-username"
-    )
-    return {
-        f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/trigger-namespace": metadata["namespace"],
-        f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/trigger-uid": metadata["uid"],
-        **(
-            {"workflows.argoproj.io/creator-preferred-username": preferred_username}
-            if preferred_username
-            else {}
-        ),
-    }
-
-
-def _workflow(
-    trigger: dict[str, Any], event_id: str, parameters: list[dict[str, str]]
-) -> dict[str, Any]:
-    template = trigger["spec"]["workflow"]["template"]
-    return {
+def _submit(namespace, template, event_id, posixuid, sub, creator, parameters, token):
+    """Submit the Workflow via the Kubernetes API, returning the status code."""
+    body = {
         "apiVersion": "argoproj.io/v1alpha1",
         "kind": "Workflow",
         "metadata": {
             "generateName": f"{template}-event-",
-            "labels": _provenance_labels(trigger["metadata"]),
-            "annotations": {
-                f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/trigger-name": trigger["metadata"]["name"],
-                f"{DIAMOND_WORKFLOWS_SUBDOMAIN}/event-id": event_id,
+            "labels": {
+                "workflows.diamond.ac.uk/triggeruid": posixuid or "",
+                "workflows.diamond.ac.uk/creator": sub,
+                "workflows.diamond.ac.uk/creator-name": creator,
             },
         },
         "spec": {
@@ -202,11 +118,14 @@ def _workflow(
             },
         },
     }
+    status, _ = _kube_post(
+        f"/apis/argoproj.io/v1alpha1/namespaces/{namespace}/workflows", body, token
+    )
+    return status
 
 
 class Handler(BaseHTTPRequestHandler):
     allowed_caller: str
-    oidc_issuer: str
 
     def do_POST(self):
         try:
@@ -231,47 +150,52 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
-    def _handle(self, payload: dict[str, Any]) -> None:
+    def _handle(self, payload):
         namespace = str(payload.get("namespace") or "")
         if not namespace:
             self._reply(400, {"error": "missing namespace"})
             return
-        event_id = payload["eventId"]
-        reference = TriggerReference(**payload["trigger"])
-
-        token = _token(KUBE_TOKEN_FILE)
-        trigger = _trigger(reference, token)
-        if trigger is None:
-            self._skip(reference, "trigger no longer exists")
-            return
-        if trigger["metadata"]["uid"] != reference.uid:
-            self._skip(reference, "trigger has been replaced")
-            return
-        impersonation = _impersonation_headers(
-            reference, trigger["metadata"].get("labels", {}), self.oidc_issuer
-        )
 
         prepared = False
+        token = _token(KUBE_TOKEN_FILE)
         if "ks10000" in namespace:
             self.log_message("preparation prevented for test namespace %s; submitting", namespace)
         else:
             status = _prepare(namespace, token)
             if status == 400:
-                self._skip(reference, "not an ISPyB session")
+                # Not a real ISPyB session: nothing to prepare or submit.
+                self.log_message("no ISPyB session for %s; skipping", namespace)
+                self._reply(
+                    200,
+                    {"prepared": prepared, "skipped": True, "reason": "not an ISPyB session"},
+                )
+                return
+            if status == 403:
+                self.log_message(
+                    "prepare denied for %s (status 403); skipping", namespace
+                )
+                self._reply(
+                    200,
+                    {"prepared": prepared, "skipped": True, "reason": "prepare denied"},
+                )
                 return
             if status != 200:
+                # Transient or unknown failure: fail the trigger so it is retried.
                 self._reply(
                     502, {"prepared": prepared, "error": f"prepare returned status {status}"}
                 )
                 return
             prepared = True
 
-        submitted, reply = _kube(
-            "POST",
-            f"/apis/argoproj.io/v1alpha1/namespaces/{namespace}/workflows",
+        submitted = _submit(
+            namespace,
+            str(payload.get("template") or ""),
+            str(payload.get("eventId") or ""),
+            str(payload.get("posixuid") or ""),
+            str(payload.get("sub") or ""),
+            str(payload.get("creator") or "Unknown"),
+            payload.get("parameters") or [],
             token,
-            _workflow(trigger, event_id, payload.get("parameters") or []),
-            impersonation,
         )
         if submitted in (201, 409):
             self._reply(
@@ -283,13 +207,13 @@ class Handler(BaseHTTPRequestHandler):
                 },
             )
             return
-        error = f"submit returned {submitted}: {reply.get('message', '<missing message>')}"
-        self.log_message("workflow submit for trigger %s failed: %s", reference, error)
-        self._reply(502, {"prepared": prepared, "submitted": False, "error": error})
-
-    def _skip(self, reference: TriggerReference, reason: str) -> None:
-        self.log_message("skipping event for trigger %s: %s", reference, reason)
-        self._reply(200, {"prepared": False, "skipped": True, "reason": reason})
+        self.log_message(
+            "workflow submit failed for %s: status %s", namespace, submitted
+        )
+        self._reply(
+            502,
+            {"prepared": prepared, "submitted": False, "error": f"submit returned {submitted}"},
+        )
 
     def _reply(self, code, body):
         data = json.dumps(body).encode()
@@ -303,9 +227,8 @@ class Handler(BaseHTTPRequestHandler):
         sys.stderr.write(f"[{self.log_date_time_string()}] {format % args}\n")
 
 
-def main() -> None:
+def main():
     Handler.allowed_caller = os.environ["ALLOWED_CALLER"]
-    Handler.oidc_issuer = os.environ["OIDC_ISSUER"]
     server = ThreadingHTTPServer(("", PORT), Handler)
     server.daemon_threads = True
     server.serve_forever()

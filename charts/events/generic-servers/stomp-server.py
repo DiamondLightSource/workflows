@@ -109,7 +109,8 @@ class _StompListener(stomp.ConnectionListener):
         self.q: queue.SimpleQueue = q
         self.conn = conn
         self.config: EventSourceConfig = config
-        self.start_messages = ExpiringDict(100, 60**2 * 24)  # One day expiry
+        self.start_messages = ExpiringDict(100, 60**2 * 24)      # Bluesky
+        self.gda_start_messages = ExpiringDict(100, 60**2 * 24)
         self._closing = threading.Event()
 
     def stop(self) -> None:
@@ -158,25 +159,105 @@ class _StompListener(stomp.ConnectionListener):
         except Exception:
             logging.exception("Reconnection failed")
 
+    def _add_gda_start_message(self, message: dict) -> None:
+        scan_number = message.get("scanNumber")
+
+        if scan_number is not None:
+            self.gda_start_messages[str(scan_number)] = message
+        else:
+            logging.warning(
+                "%s: The scanNumber field is missing from this GDA STARTED message",
+                self.config.host,
+            )
+
+    def _merge_gda_finish_with_start(self, finish_message: dict) -> dict:
+        scan_number = finish_message.get("scanNumber")
+
+        if scan_number is not None:
+            start_message = self.gda_start_messages.pop(str(scan_number), None)
+
+            if start_message:
+                logging.info(
+                    "%s: Matched GDA FINISHED with STARTED for scanNumber %s",
+                    self.config.host,
+                    scan_number,
+                )
+                return conservative_merger.merge(finish_message, start_message)
+
+            logging.error(
+                "%s: Unable to find GDA STARTED message for scanNumber %s",
+                self.config.host,
+                scan_number,
+            )
+        else:
+            logging.error(
+                "%s: The scanNumber field is missing from this GDA FINISHED message",
+                self.config.host,
+            )
+
+        # Do not lose a FINISHED event if its STARTED message is missing.
+        return finish_message
+
     def on_error(self, frame: stomp.utils.Frame) -> None:
         logging.error("%s: Broker error: %s", self.config.host, frame.body)
 
     def on_message(self, frame: stomp.utils.Frame) -> None:
         logging.debug("%s: Message received: %s", self.config.host, frame.body)
-        if isinstance(frame.body, str):
-            messageJson = json.loads(frame.body)
-            message_type = messageJson.get("name")
+        if not isinstance(frame.body, str):
+            return
+        try:
+            message_json = json.loads(frame.body)
+        except json.JSONDecodeError:
+            logging.exception("%s: Invalid JSON message received", self.config.host)
+            return
+
+        # Classify using the presence of visitDirectory.
+        is_gda = "visitDirectory" in message_json
+        message_status = message_json.get("status")
+        message_type = message_json.get("name")
+        if message_status == "FINISHED":
+            logging.info(
+                "%s: Incoming FINISHED message has visitDirectory: %s",
+                self.config.host,
+                "visitDirectory" in message_json,
+            )
+
+        if is_gda:
+            if message_status == "STARTED":
+                message_json["messageType"] = "gda"
+                self._add_gda_start_message(message_json)
+                self.q.put(json.dumps(message_json))
+            elif message_status == "FINISHED":
+                matched_message = self._merge_gda_finish_with_start(message_json)
+                matched_message["messageType"] = "gda"
+
+                visit_directory = matched_message.get("visitDirectory")
+                if isinstance(visit_directory, str) and visit_directory.strip():
+                    matched_message["namespace"] = os.path.basename(
+                        visit_directory.rstrip("/")
+                    )
+                else:
+                    logging.error(
+                        "%s: GDA FINISHED message has no valid visitDirectory",
+                        self.config.host,
+                    )
+                self.q.put(json.dumps(matched_message))
+            elif message_status == "UPDATED":
+                logging.debug("%s: Ignoring GDA UPDATED message", self.config.host)
+
+        else:
             if message_type == "start":
-                self._add_start_message(messageJson)
-                self.q.put(frame.body)
+                self._add_start_message(message_json)
+                self.q.put(json.dumps(message_json))
             elif message_type == "stop":
-                matched_message = self._merge_stop_with_start(messageJson)
+                matched_message = self._merge_stop_with_start(message_json)
                 if matched_message:
                     self.q.put(json.dumps(matched_message))
-
             else:
                 logging.debug(
-                    f"{self.config.host}: Unsupported message type: {message_type}"
+                    "%s: Unsupported message type: %s",
+                    self.config.host,
+                    message_type or message_status,
                 )
 
     def on_heartbeat(self) -> None:

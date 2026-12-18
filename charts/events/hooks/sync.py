@@ -1,9 +1,14 @@
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 import os
+import re
 from typing import TypedDict, NotRequired, Literal, Any
 from pydantic import BaseModel, ValidationError
 
+# When enabled, triggers submit their workflow through the prepare-and-submit
+# service, which prepares the visit namespace first. Set via the chart's
+# `prepareService.enabled` value.
+USE_PREPARE_SERVICE = os.environ.get("PREPARE_SERVICE_ENABLED", "") == "true"
 PREPARE_SERVICE_URL = os.environ.get("PREPARE_SERVICE_URL", "")
 PREPARE_SERVICE_CALLER_TOKEN_SECRET = os.environ.get("PREPARE_SERVICE_CALLER_TOKEN_SECRET", "")
 
@@ -75,7 +80,6 @@ class TriggerSpec(BaseModel):
 class TriggerMetadata(BaseModel):
   name: str
   namespace: str
-  uid: str
   labels: dict[str, str]
 
 
@@ -111,19 +115,26 @@ class Controller(BaseHTTPRequestHandler):
 
       labels = trigger.metadata.labels
       source_type: str | None = labels.get("workflows.diamond.ac.uk/source")
+      uid: str | None = labels.get("workflows.diamond.ac.uk/posixuid")
+      sub: str | None = labels.get("workflows.diamond.ac.uk/creator")
+      creatorName: str = (
+        labels.get("workflows.diamond.ac.uk/creator-preferred-username")
+        or labels.get("workflows.diamond.ac.uk/creator-fedid")
+        or "Unknown"
+      )
       workflow = trigger.spec.workflow
       template = workflow.template
       eventName = trigger.spec.eventName
       retryBehaviour = workflow.retryBehaviour
 
 
-      dependency = {
+      dependency: dict[str, Any] = {
         "name": name,
         "eventSourceName": eventSourceName,
         "eventName": eventName,
       }
 
-      dataFilters = []
+      dataFilters: list[dict[str, Any]] = []
 
       if workflow.triggerOnMessageType and source_type == "message-bus":
         dataFilters.append({
@@ -140,64 +151,147 @@ class Controller(BaseHTTPRequestHandler):
           })
 
       if namespace != "events":
-        dataFilters.append({
-          "path": "body.doc.instrument_session",
-          "type": "string",
-          "value": [namespace],
-        })
+        visit_regex = f"(^|/){re.escape(namespace)}/?$"
+        dependency["filters"] = {
+          "exprLogicalOperator": "or",
+          "exprs": [
+            {
+              "expr": f'visit == {json.dumps(namespace)}',
+              "fields": [
+                {"name": "visit", "path": "body.namespace"},
+              ],
+            },
+            {
+              "expr": f'visit =~ {json.dumps(visit_regex)}',
+              "fields": [
+                {"name": "visit", "path": "body.visitDirectory"},
+              ],
+            },
+          ],
+        }
 
       if dataFilters:
-        dependency.update({"filters": {"data": dataFilters}})
+        filters = dependency.get("filters")
+        if not isinstance(filters, dict):
+            filters = {}
+            dependency["filters"] = filters
+
+        filters["data"] = dataFilters
+
+      if dataFilters and namespace != "events":
+        dependency["filtersLogicalOperator"] = "and"
 
       dependencies.append(dependency)
 
-      payload = [
-        {
+      visitSource = '{{ .Input.body.namespace }}'
+
+      sensorParams = [{
           "src": {
             "dependencyName": name,
-            "dataKey": "body.doc.instrument_session"
+            "dataTemplate": visitSource
           },
-          "dest": "namespace"
-        },
-        {
-          "src": {"dependencyName": name, "contextKey": "id"},
-          "dest": "eventId"
-        },
-        {"src": {"dependencyName": name, "value": namespace}, "dest": "trigger.namespace"},
-        {"src": {"dependencyName": name, "value": name}, "dest": "trigger.name"},
-        {"src": {"dependencyName": name, "value": trigger.metadata.uid}, "dest": "trigger.uid"},
-      ]
-      for index, userParam in enumerate(workflow.parameters):
+          "dest": "metadata.namespace"
+        }]
+      templateArgs = []
+      for userParam in workflow.parameters:
+        param_name: str = userParam.name
         src = {"dependencyName": name}
         if userParam.path:
           src.update({"dataKey": "body." + userParam.path})
         if userParam.default:
           src.update({"value": userParam.default})
-        payload.append(
-          {"src": {"dependencyName": name, "value": userParam.name}, "dest": f"parameters.{index}.name"}
-        )
-        payload.append({"src": src, "dest": f"parameters.{index}.value"})
+        sensorParams.append({
+          "src": src,
+          "dest": f"spec.arguments.parameters.#(name==\"{param_name}\").value"
+        })
+
+        templateArgs.append({"name": param_name, "value": ""})
 
       triggerTemplate: dict[str, Any] = {
         "template": {
-          "name": name,
-          "conditions": name,
-          "http": {
-            "url": PREPARE_SERVICE_URL,
-            "method": "POST",
-            # /prepare may block until the namespace is Ready (up to 120 s).
-            "timeout": 150,
-            "payload": payload,
-            "secureHeaders": [{
-              "name": "X-Prepare-And-Submit-Token",
-              "valueFrom": {
-                "secretKeyRef": {"name": PREPARE_SERVICE_CALLER_TOKEN_SECRET, "key": "token"}
-              },
-            }],
+                "name": name,
+                "conditions": name,
+                "argoWorkflow": {
+                  "parameters": sensorParams,
+                  "operation": "submit",
+                  "source": {
+                    "resource": {
+                      "apiVersion": "argoproj.io/v1alpha1",
+                      "kind": "Workflow",
+                      "metadata": {
+                        "generateName": f"{template}-event-",
+                        "labels": {
+                            "workflows.diamond.ac.uk/triggeruid": uid,
+                          }
+                      },
+                      "spec": {
+                        "serviceAccountName": "argo-workflow",
+                        "workflowTemplateRef": {
+                          "name": template,
+                          "clusterScope": True
+                        },
+                        "arguments": {
+                          "parameters": templateArgs
+                        },
+                      },
+                    }
+                  }
+                }
+              }}
+
+      if USE_PREPARE_SERVICE:
+        payload = [
+          {
+            "src": {
+              "dependencyName": name,
+              "dataTemplate": visitSource
+            },
+            "dest": "namespace"
           },
-        },
-        "policy": {"status": {"allow": [200]}},
-      }
+          {
+            "src": {"dependencyName": name, "contextKey": "id"},
+            "dest": "eventId"
+          },
+          {"src": {"dependencyName": name, "value": template}, "dest": "template"},
+        ]
+        if uid:
+          payload.append({"src": {"dependencyName": name, "value": uid}, "dest": "posixuid"})
+        for index, userParam in enumerate(workflow.parameters):
+          src = {"dependencyName": name}
+          if userParam.path:
+            src.update({"dataKey": "body." + userParam.path})
+          if userParam.default:
+            src.update({"value": userParam.default})
+          payload.append(
+            {"src": {"dependencyName": name, "value": userParam.name}, "dest": f"parameters.{index}.name"}
+          )
+          payload.append({"src": src, "dest": f"parameters.{index}.value"})
+
+        if sub:
+          payload.append({"src": {"dependencyName": name, "value": sub}, "dest": "sub"})
+
+        payload.append({"src": {"dependencyName": name, "value": creatorName}, "dest": "creator"})
+
+        triggerTemplate = {
+          "template": {
+            "name": name,
+            "conditions": name,
+            "http": {
+              "url": PREPARE_SERVICE_URL,
+              "method": "POST",
+              # /prepare may block until the namespace is Ready (up to 120 s).
+              "timeout": 150,
+              "payload": payload,
+              "secureHeaders": [{
+                "name": "X-Prepare-And-Submit-Token",
+                "valueFrom": {
+                  "secretKeyRef": {"name": PREPARE_SERVICE_CALLER_TOKEN_SECRET, "key": "token"}
+                },
+              }],
+            },
+          },
+          "policy": {"status": {"allow": [200]}},
+        }
 
       if retryBehaviour and retryBehaviour.numRetries > 0:
         triggerTemplate.update({"retryStrategy": {"steps": retryBehaviour.numRetries}})
@@ -254,6 +348,7 @@ class Controller(BaseHTTPRequestHandler):
   def customize(self, parent: dict) -> list[ResourceRule]:
 
     beamline: str | None = parent.get("metadata", {}).get("labels", {}).get("workflows.diamond.ac.uk/beamline")
+    eventSource: str | None = parent.get("metadata", {}).get("labels", {}).get("workflows.diamond.ac.uk/event-source")
     sourceTypes: list[str] = list(parent.get("spec", {}).keys())
 
     if not sourceTypes or not beamline:
@@ -261,19 +356,31 @@ class Controller(BaseHTTPRequestHandler):
 
     sourceTypes = ["message-bus" if x == "generic" else x for x in sourceTypes]
 
+    match_expressions = [{
+      "key": "workflows.diamond.ac.uk/source",
+      "operator": "In",
+      "values": sourceTypes
+    }]
+
+    # The original EventSource must not select triggers belonging
+    # to a separately labelled EventSource, such as i15-1-gda.
+    if not eventSource:
+      match_expressions.append({
+        "key": "workflows.diamond.ac.uk/event-source",
+        "operator": "DoesNotExist"
+      })
+
     return [{
       "apiVersion": "workflows.diamond.ac.uk/v1alpha1",
       "resource": "triggers",
       "labelSelector": {
-        "matchExpressions": [{
-          "key": "workflows.diamond.ac.uk/source",
-          "operator": "In",
-          "values": sourceTypes
-        }],
-        "matchLabels": {"workflows.diamond.ac.uk/beamline": beamline}
+        "matchExpressions": match_expressions,
+        "matchLabels": {
+          "workflows.diamond.ac.uk/beamline": beamline,
+          **({"workflows.diamond.ac.uk/event-source": eventSource} if eventSource else {})
+        }
       }
     }]
-
   def do_POST(self):
     if self.path == '/sync':
       observed: SyncRequest = json.loads(self.rfile.read(int(self.headers.get("content-length", 0))))

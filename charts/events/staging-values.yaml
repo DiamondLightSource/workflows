@@ -1,8 +1,7 @@
-prepareService:
-  oidcIssuer: https://identity-test.diamond.ac.uk/realms/dls
 eventSources:
   generic:
     - beamline: i15-1
+      triggerSourceName: i15-1
       stompConfig:
         user: guest
         password: guest

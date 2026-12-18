@@ -1,0 +1,7 @@
+apiVersion: workflows.diamond.ac.uk/v1alpha1
+kind: Trigger
+metadata:
+  name: i15-1-bluesky-trigger
+  namespace: events
+spec:
+  templateRef: i15-1-bluesky-trigger

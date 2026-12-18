@@ -84,4 +84,3 @@ genericServers:
 prepareService:
   enabled: true
   url: http://sessionspaces-prepare.events.svc/prepare-and-submit
-  oidcIssuer: https://identity.diamond.ac.uk/realms/dls
