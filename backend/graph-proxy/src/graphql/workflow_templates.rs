@@ -254,10 +254,7 @@ impl WorkflowTemplatesQuery {
             .collect::<Result<Vec<_>, _>>()?;
         let next_continue = workflow_templates_response.metadata.continue_;
 
-        let mut connection = Connection::new(
-            argo_continue.is_some(),
-            next_continue.is_some(),
-        );
+        let mut connection = Connection::new(argo_continue.is_some(), next_continue.is_some());
 
         let edge_cursor = next_continue
             .clone()
