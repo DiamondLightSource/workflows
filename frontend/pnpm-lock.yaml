@@ -552,8 +552,8 @@ importers:
         specifier: ^10.6.9
         version: 10.6.9(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))
       '@storybook/addon-links':
-        specifier: ^10.6.9
-        version: 10.6.9(@types/react@18.3.31)(react@18.3.1)(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))
+        specifier: ^11.0.4
+        version: 11.0.4(@types/react@18.3.31)(react@18.3.1)(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))
       '@storybook/builder-vite':
         specifier: ^10.6.9
         version: 10.6.9(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -601,8 +601,8 @@ importers:
         specifier: ^10.6.9
         version: 10.6.9(@types/react-dom@18.3.7(@types/react@18.3.31))(@types/react@18.3.31)(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))
       '@storybook/addon-links':
-        specifier: ^10.6.9
-        version: 10.6.9(@types/react@18.3.31)(react@18.3.1)(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))
+        specifier: ^11.0.4
+        version: 11.0.4(@types/react@18.3.31)(react@18.3.1)(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))
       '@storybook/builder-vite':
         specifier: ^10.6.9
         version: 10.6.9(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2181,12 +2181,12 @@ packages:
       '@types/react':
         optional: true
 
-  '@storybook/addon-links@10.6.9':
-    resolution: {integrity: sha512-kwF5xePWPWz+frrwSsO3ZMkNpfpvb5Nd1LmNhMgSCsA+pm98YUISKMu5zJuBpMweNQX0ofgjUCOdlQAyx8lyfQ==}
+  '@storybook/addon-links@11.0.4':
+    resolution: {integrity: sha512-VjHiL7fnHtdp0Vw7zk4v3sdh9suLmoVnxyjbwZXt9v7cjfHTUz5FXIAjLeibY5LxFLPBIFHKvUyR83q6TQnTcA==}
     peerDependencies:
       '@types/react': ^18.3.12
-      react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
-      storybook: ^10.6.9
+      react: ^18.0.0 || ^19.0.0
+      storybook: ^11.0.4
     peerDependenciesMeta:
       '@types/react':
         optional: true
@@ -6612,9 +6612,8 @@ snapshots:
     transitivePeerDependencies:
       - '@types/react-dom'
 
-  '@storybook/addon-links@10.6.9(@types/react@18.3.31)(react@18.3.1)(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))':
+  '@storybook/addon-links@11.0.4(@types/react@18.3.31)(react@18.3.1)(storybook@10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1))':
     dependencies:
-      '@storybook/global': 5.0.0
       storybook: 10.6.9(@types/react@18.3.31)(prettier@3.10.2)(react@18.3.1)
     optionalDependencies:
       '@types/react': 18.3.31
