@@ -1,6 +1,6 @@
 dependencies:
 - name: metacontroller-helm
   repository: oci://ghcr.io/metacontroller
-  version: 4.22.7
-digest: sha256:1999550bc1913e094d159f1b802503e8fe9e38af27ca71a935779982683fba5f
-generated: "2026-12-18T04:39:27.115939085Z"
+  version: 4.22.10
+digest: sha256:3a367a770eb206b11fd82a17dcc3c4a62aa6a8b7121781c804761bfd9c328d37
+generated: "2026-12-25T04:42:10.239825463Z"
