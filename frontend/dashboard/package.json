@@ -12,8 +12,8 @@
   },
   "dependencies": {
     "keycloak-js": "^26.2.5",
-    "msw": "^3.0.8",
-    "react-router-dom": "^7.18.7",
+    "msw": "^3.0.11",
+    "react-router-dom": "^7.18.8",
     "relay-workflows-lib": "workspace:^",
     "workflows-lib": "workspace:^"
   },
