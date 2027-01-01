@@ -19,7 +19,7 @@
     "workflows-lib": "workspace:^"
   },
   "devDependencies": {
-    "@jsonforms/core": "^3.8.0",
+    "@jsonforms/core": "^3.9.0",
     "@types/relay-runtime": "^20.1.1",
     "@types/relay-test-utils": "^19.0.0",
     "relay-compiler": "^21.0.1",
